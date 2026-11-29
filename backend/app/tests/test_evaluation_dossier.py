@@ -59,3 +59,37 @@ def test_dossier_accepts_matching_comparisons_and_renders_scope():
     md = render_markdown(result)
     assert "Benchmark: dgb" in md
     assert "Corpus IDs: c1" in md
+
+
+def test_dossier_rejects_manifest_with_mismatched_protocol():
+    manifest = {
+        "run_id": "run-1",
+        "system_id": "full",
+        "benchmark": {
+            "benchmark_id": "dgb",
+            "benchmark_version": "1",
+            "annotation_rubric_version": "r1",
+            "corpus_ids": ["other-corpus"],
+            "split": "test",
+            "evaluated_record_count": 2,
+        },
+    }
+    with pytest.raises(ValueError, match="does not match comparison protocol"):
+        assemble(baseline=_baseline(), ablation=None, error_analysis=None, manifests=[manifest])
+
+
+def test_dossier_accepts_manifest_matching_protocol():
+    manifest = {
+        "run_id": "run-1",
+        "system_id": "full",
+        "benchmark": {
+            "benchmark_id": "dgb",
+            "benchmark_version": "1",
+            "annotation_rubric_version": "r1",
+            "corpus_ids": ["c1"],
+            "split": "test",
+            "evaluated_record_count": 2,
+        },
+    }
+    result = assemble(baseline=_baseline(), ablation=None, error_analysis=None, manifests=[manifest])
+    assert result["sections"]["run_provenance_manifests"] == "included"
