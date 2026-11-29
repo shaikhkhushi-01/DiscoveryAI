@@ -90,6 +90,9 @@ class PredictionAdapterTests(unittest.IsolatedAsyncioTestCase):
             retriever = AsyncMock(return_value=[])
             with self.subTest(system_id=system_id), \
                  patch.dict(adapters.RETRIEVERS, {system_id: retriever}), \
+                 patch.object(adapters, "critique_research_gap", new_callable=AsyncMock, return_value={"verdict": "review"}), \
+                 patch.object(adapters, "topic_timeline", return_value=[]), \
+                 patch.object(adapters, "compute_discovery_score", return_value={"score": 0}), \
                  patch.object(adapters, "get_llm_provider", return_value=_FakeProvider(response)):
                 result = await adapters.generate_prediction(system_id, record)
             retriever.assert_awaited_once_with(record["research_question"], adapters.MAX_EVIDENCE)
@@ -150,3 +153,34 @@ class PredictionAdapterTests(unittest.IsolatedAsyncioTestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+    async def test_full_discoveryai_uses_all_declared_auxiliary_components(self):
+        record = {"record_id": "full-1", "research_question": "A research question"}
+        hit = {
+            "paper_id": "p1", "document_id": "d1", "chunk_id": "c1",
+            "text": "A traceable evidence excerpt.", "rerank_score": 0.9,
+        }
+        provider = _FakeProvider({
+            "gap_status": "supported",
+            "ratings": {
+                "novelty_within_corpus": 1, "relevance": 2,
+                "feasibility": 2, "evidence_quality": 2,
+            },
+            "evidence": [{"evidence_index": 0, "stance": "supporting"}],
+        })
+        critic = AsyncMock(return_value={"verdict": "review"})
+        with patch.dict(adapters.RETRIEVERS, {"discoveryai_full": AsyncMock(return_value=[hit])}), \
+             patch.object(adapters, "critique_research_gap", critic), \
+             patch.object(adapters, "topic_timeline", return_value=[{"year": 2025}]) as temporal, \
+             patch.object(adapters, "compute_discovery_score", return_value={"score": 0.7}) as score, \
+             patch.object(adapters, "get_llm_provider", return_value=provider):
+            result = await adapters.generate_prediction("discoveryai_full", record)
+        critic.assert_awaited_once()
+        temporal.assert_called_once_with(record["research_question"], limit=20)
+        score.assert_called_once()
+        prompt = provider.calls[0][0][0]
+        self.assertIn('"research_critic"', prompt)
+        self.assertIn('"temporal_signals"', prompt)
+        self.assertIn('"discovery_score"', prompt)
+        self.assertEqual(result["evidence"][0]["chunk_id"], "c1")
