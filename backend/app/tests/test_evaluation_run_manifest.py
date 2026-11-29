@@ -40,6 +40,7 @@ def _fixtures(tmp_path: Path):
             "annotation_rubric_version": "1.0", "corpus_ids": ["corpus-1"],
             "split": "test", "evaluated_record_count": 2,
         },
+        "per_record": [{"record_id": "r1", "metrics": {}}, {"record_id": "r2", "metrics": {}}],
     })
     return benchmark, predictions, report
 
@@ -92,6 +93,30 @@ def test_manifest_requires_unique_prediction_ids(tmp_path):
             code_revision="abc123",
         )
 
+
+
+def test_manifest_rejects_record_id_drift_between_predictions_and_report(tmp_path):
+    benchmark, predictions, report = _fixtures(tmp_path)
+    payload = json.loads(report.read_text())
+    payload["per_record"][1]["record_id"] = "different-record"
+    report.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="per_record IDs do not match"):
+        build_run_manifest(
+            benchmark_path=benchmark, predictions_path=predictions, report_path=report,
+            code_revision="abc123",
+        )
+
+
+def test_manifest_rejects_duplicate_report_record_ids(tmp_path):
+    benchmark, predictions, report = _fixtures(tmp_path)
+    payload = json.loads(report.read_text())
+    payload["per_record"][1]["record_id"] = "r1"
+    report.write_text(json.dumps(payload))
+    with pytest.raises(ValueError, match="duplicate per_record IDs"):
+        build_run_manifest(
+            benchmark_path=benchmark, predictions_path=predictions, report_path=report,
+            code_revision="abc123",
+        )
 
 def test_manifest_requires_code_revision(tmp_path, monkeypatch):
     benchmark, predictions, report = _fixtures(tmp_path)
