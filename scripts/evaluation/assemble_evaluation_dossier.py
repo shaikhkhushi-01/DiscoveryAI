@@ -60,6 +60,23 @@ def assemble(*, baseline: dict[str, Any] | None, ablation: dict[str, Any] | None
         if key in manifest_ids:
             raise ValueError(f"duplicate run manifest for {run_id}/{system_id}")
         manifest_ids.add(key)
+        if signatures:
+            metadata = manifest.get("benchmark")
+            if not isinstance(metadata, dict):
+                raise ValueError(f"manifest[{index}].benchmark must be an object")
+            expected = signatures[0][1]
+            actual = (
+                metadata.get("benchmark_id"),
+                metadata.get("benchmark_version"),
+                metadata.get("annotation_rubric_version"),
+                tuple(sorted(metadata.get("corpus_ids", []))) if isinstance(metadata.get("corpus_ids"), list) else None,
+                metadata.get("split"),
+                metadata.get("evaluated_record_count"),
+            )
+            if actual != expected:
+                raise ValueError(
+                    f"manifest[{index}] benchmark/corpus/split/record-count does not match comparison protocol"
+                )
 
     if error_analysis is not None:
         count = error_analysis.get("record_count")
