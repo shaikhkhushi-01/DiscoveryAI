@@ -52,11 +52,17 @@ def _is_rating(value: Any) -> bool:
     return isinstance(value, int) and not isinstance(value, bool) and 0 <= value <= 3
 
 
-def _validate_evidence(items: Any, path: str, paper_ids: set[str], report: ValidationReport) -> int:
+def _validate_evidence(
+    items: Any,
+    path: str,
+    paper_ids: set[str],
+    report: ValidationReport,
+    seen_across_stances: set[tuple[str, str, str]] | None = None,
+) -> int:
     if not isinstance(items, list):
         report.errors.append(f"{path} must be an array")
         return 0
-    seen: set[tuple[str, str, str]] = set()
+    seen = seen_across_stances if seen_across_stances is not None else set()
     for index, item in enumerate(items):
         item_path = f"{path}[{index}]"
         if not isinstance(item, dict):
@@ -149,8 +155,15 @@ def validate_benchmark(data: Any) -> ValidationReport:
         if not isinstance(evidence, dict):
             report.errors.append(f"{path}.gold_evidence must be an object")
             evidence = {}
-        support_count = _validate_evidence(evidence.get("supporting"), f"{path}.gold_evidence.supporting", paper_ids_set, report)
-        contradiction_count = _validate_evidence(evidence.get("contradictory"), f"{path}.gold_evidence.contradictory", paper_ids_set, report)
+        evidence_tuples: set[tuple[str, str, str]] = set()
+        support_count = _validate_evidence(
+            evidence.get("supporting"), f"{path}.gold_evidence.supporting",
+            paper_ids_set, report, evidence_tuples,
+        )
+        contradiction_count = _validate_evidence(
+            evidence.get("contradictory"), f"{path}.gold_evidence.contradictory",
+            paper_ids_set, report, evidence_tuples,
+        )
         if support_count + contradiction_count == 0:
             report.errors.append(f"{path}.gold_evidence must contain at least one supporting or contradictory passage")
 
