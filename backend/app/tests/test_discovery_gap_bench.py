@@ -87,6 +87,15 @@ def test_evidence_must_reference_a_paper_in_corpus():
     assert any("not in corpus_snapshot.paper_ids" in error for error in report.errors)
 
 
+
+def test_evidence_cannot_be_both_supporting_and_contradictory():
+    data = valid_benchmark()
+    same = dict(data["records"][0]["gold_evidence"]["supporting"][0])
+    data["records"][0]["gold_evidence"]["contradictory"].append(same)
+    report = validate_benchmark(data)
+    assert not report.valid
+    assert any("duplicates evidence tuple" in error for error in report.errors)
+
 def test_duplicate_record_ids_are_rejected():
     report = validate_benchmark(valid_benchmark([valid_record(), valid_record()]))
     assert not report.valid
