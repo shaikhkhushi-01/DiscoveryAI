@@ -58,3 +58,19 @@ def test_error_analysis_rejects_missing_metric():
     del report["per_record"][0]["metrics"]["rating_mae"]
     with pytest.raises(ValueError, match="rating_mae must be numeric"):
         analyze_report(report)
+
+
+def test_error_analysis_selects_full_system_from_baseline_comparison():
+    comparison = {"per_system_reports": {"discoveryai_full": _report()}}
+    result = analyze_report(comparison, system_id="discoveryai_full")
+    assert result["run_metadata"]["system_id"] == "hybrid_retrieval"
+
+
+def test_error_analysis_requires_selection_for_comparison_report():
+    with pytest.raises(ValueError, match="requires --system"):
+        analyze_report({"per_system_reports": {"discoveryai_full": _report()}})
+
+
+def test_error_analysis_rejects_unknown_comparison_system():
+    with pytest.raises(ValueError, match="not found"):
+        analyze_report({"per_system_reports": {"discoveryai_full": _report()}}, system_id="unknown")
