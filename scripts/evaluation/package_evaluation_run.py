@@ -139,7 +139,10 @@ def build_run_manifest(
         "manifest_schema_version": "1.0",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
         "run_id": run_metadata.get("run_id"),
-        "system_id": run_metadata.get("system_id"),
+        # Keep every ablation arm distinct in the provenance index.
+        "system_id": run_metadata.get("ablation_id") or run_metadata.get("system_id"),
+        "system_family": run_metadata.get("system_id"),
+        "ablation_id": run_metadata.get("ablation_id"),
         "code_revision": revision,
         "benchmark": {
             **expected,
