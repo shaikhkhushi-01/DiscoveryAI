@@ -18,7 +18,9 @@ from app.services.embeddings.factory import get_embedding_provider
 from app.services.graph_rag.pipeline import retrieve_graph_rag
 from app.services.llm.factory import get_llm_provider
 from app.services.rag import answer_question
-from app.services.research_synthesis import synthesize_research
+from app.services.gap_detection.research_critic import critique_research_gap
+from app.services.evidence.scoring import compute_discovery_score
+from app.services.trends.temporal import topic_timeline
 from app.services.retrieval.hybrid import hybrid_search
 from app.services.retrieval.reranker import rerank
 from app.services.vector_store import search_vectors
@@ -56,10 +58,10 @@ async def _hybrid(query: str, limit: int) -> list[dict[str, Any]]:
 
 
 async def _full(query: str, limit: int) -> list[dict[str, Any]]:
-    result = await synthesize_research(query, mode="literature_review", limit=limit)
-    sources = result.get("sources", [])
-    # Synthesis sources retain the original evidence identifiers.
-    return sources
+    # Match the full arm in ablation_prediction_adapters: GraphRAG supplies the
+    # shared vector+graph evidence pool; critic, temporal signals and score are
+    # injected below as explicit auxiliary inputs to the prediction model.
+    return await _graph(query, limit)
 
 
 async def _llm_only(query: str, limit: int) -> list[dict[str, Any]]:
@@ -120,10 +122,33 @@ async def generate_prediction(system_id: str, record: dict[str, Any], *, evidenc
         if len(evidence_items) >= evidence_budget:
             break
 
+    auxiliary: dict[str, Any] = {}
+    if system_id == "discoveryai_full":
+        critic_hits = [item for item in retrieved if isinstance(item, dict) and (item.get("text") or item.get("excerpt"))]
+        auxiliary["research_critic"] = await critique_research_gap(
+            query, "", min(evidence_budget, 8), retrieved_hits=critic_hits,
+        )
+        auxiliary["temporal_signals"] = topic_timeline(query, limit=20)
+        auxiliary["discovery_score"] = compute_discovery_score({
+            "retrieval_evidence_count": len(evidence_items),
+            "supporting_signal": sum(
+                1 for item in retrieved
+                if isinstance(item, dict) and float(item.get("rerank_score", 0) or 0) >= 0.5
+            ),
+            "supporting_papers": sorted({item["paper_id"] for item in evidence_items}),
+            "contradictory_signal": any(
+                bool(item.get("contradiction_detected"))
+                for item in retrieved if isinstance(item, dict)
+            ),
+        })
+
     prompt = f"""Research question: {query}
 
 Available corpus evidence (retrieval systems: exclusive source; llm_only: empty by design, use pretrained knowledge cautiously):
 {json.dumps(evidence_items, ensure_ascii=False)}
+
+Enabled DiscoveryAI component outputs (empty for component-free baselines):
+{json.dumps(auxiliary, ensure_ascii=False, default=str)}
 
 Return exactly:
 {{"gap_status":"inconclusive","ratings":{{"novelty_within_corpus":0,"relevance":0,"feasibility":0,"evidence_quality":0}},"evidence":[]}}
