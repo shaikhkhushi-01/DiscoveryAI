@@ -27,7 +27,14 @@ def _response():
 
 
 def _record():
-    return {"record_id": "r1", "research_question": "Does method X improve NLP evaluation?"}
+    return {
+        "record_id": "r1", "research_question": "Does method X improve NLP evaluation?",
+        "candidate_gap": {
+            "title": "Long-context robustness",
+            "description": "Evaluate method X on held-out long-context tasks.",
+            "gap_type": "evaluation",
+        },
+    }
 
 
 def _hit():
@@ -38,6 +45,27 @@ def _hit():
 
 
 class AblationPredictionAdapterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_candidate_gap_is_passed_to_ablation_model_and_critic(self):
+        record = _record()
+        provider = _FakeProvider(_response())
+        critic = AsyncMock(return_value={"verdict": "review"})
+        with patch.object(adapters, "_retrieve", return_value=[_hit()]), \
+             patch.object(adapters, "critique_research_gap", critic), \
+             patch.object(adapters, "topic_timeline", return_value=[]), \
+             patch.object(adapters, "compute_discovery_score", return_value={"score": 0.5}), \
+             patch.object(adapters, "get_llm_provider", return_value=provider):
+            await adapters.generate_ablation_prediction(record, adapters.AblationConfig.from_id("full"))
+        critic.assert_awaited_once_with(
+            "Long-context robustness",
+            "Evaluate method X on held-out long-context tasks.",
+            adapters.MAX_EVIDENCE,
+            retrieved_hits=[_hit()],
+        )
+        prompt = provider.calls[0][0][0]
+        self.assertIn("Long-context robustness", prompt)
+        self.assertIn("held-out long-context tasks", prompt)
+        self.assertIn("evaluation", prompt)
+
     async def test_each_variant_has_exactly_one_declared_component_removed(self):
         self.assertEqual(set(adapters.ABLATION_CONFIGS), {
             "full", "without_vector_retrieval", "without_graph_retrieval",
