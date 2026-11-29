@@ -62,6 +62,10 @@ def build_run_manifest(
         raise ValueError("prediction and report must both contain run_metadata objects")
     if run_metadata != report_metadata:
         raise ValueError("evaluation report run_metadata differs from the source prediction artifact")
+    for key in ("run_id", "system_id"):
+        value = run_metadata.get(key)
+        if not isinstance(value, str) or not value.strip():
+            raise ValueError(f"run_metadata.{key} must be a non-empty string")
 
     expected = {
         "benchmark_id": benchmark.get("benchmark_id"),
@@ -105,6 +109,18 @@ def build_run_manifest(
         })
 
     benchmark_meta = report.get("benchmark") or {}
+    evaluated_count = benchmark_meta.get("evaluated_record_count")
+    if not isinstance(evaluated_count, int) or isinstance(evaluated_count, bool) or evaluated_count < 1:
+        raise ValueError("evaluation report benchmark.evaluated_record_count must be a positive integer")
+    if evaluated_count != len(predicted_ids):
+        raise ValueError(
+            "evaluation report evaluated_record_count does not match the number of prediction records"
+        )
+    corpus_ids = benchmark_meta.get("corpus_ids")
+    if not isinstance(corpus_ids, list) or not corpus_ids or any(
+        not isinstance(item, str) or not item.strip() for item in corpus_ids
+    ):
+        raise ValueError("evaluation report benchmark.corpus_ids must contain non-empty corpus IDs")
     return {
         "manifest_schema_version": "1.0",
         "created_at_utc": datetime.now(timezone.utc).isoformat(),
