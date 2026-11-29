@@ -122,11 +122,16 @@ async def generate_prediction(system_id: str, record: dict[str, Any], *, evidenc
         if len(evidence_items) >= evidence_budget:
             break
 
+    candidate = record.get("candidate_gap") if isinstance(record.get("candidate_gap"), dict) else {}
+    candidate_title = str(candidate.get("title") or query).strip()
+    candidate_description = str(candidate.get("description") or "").strip()
+    candidate_type = str(candidate.get("gap_type") or "").strip()
+
     auxiliary: dict[str, Any] = {}
     if system_id == "discoveryai_full":
         critic_hits = [item for item in retrieved if isinstance(item, dict) and (item.get("text") or item.get("excerpt"))]
         auxiliary["research_critic"] = await critique_research_gap(
-            query, "", min(evidence_budget, 8), retrieved_hits=critic_hits,
+            candidate_title, candidate_description, min(evidence_budget, 8), retrieved_hits=critic_hits,
         )
         auxiliary["temporal_signals"] = topic_timeline(query, limit=20)
         auxiliary["discovery_score"] = compute_discovery_score({
@@ -143,6 +148,10 @@ async def generate_prediction(system_id: str, record: dict[str, Any], *, evidenc
         })
 
     prompt = f"""Research question: {query}
+Candidate research gap:
+- Title: {candidate_title}
+- Description: {candidate_description or "Not supplied"}
+- Type: {candidate_type or "Not supplied"}
 
 Available corpus evidence (retrieval systems: exclusive source; llm_only: empty by design, use pretrained knowledge cautiously):
 {json.dumps(evidence_items, ensure_ascii=False)}
