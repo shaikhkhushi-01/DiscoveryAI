@@ -164,6 +164,61 @@ def main() -> int:
             },
             "comparison": {"file_name": ablation_report.name, "sha256": sha256(ablation_report)},
         }
+
+        # Assemble reports and provenance from the actual evaluated artifacts.
+        baseline_payload = json.loads(baseline_report.read_text(encoding="utf-8"))
+        ablation_payload = json.loads(ablation_report.read_text(encoding="utf-8"))
+        report_dir = output / "run_reports"
+        manifest_dir = output / "run_manifests"
+        report_dir.mkdir(parents=True, exist_ok=True)
+        manifest_dir.mkdir(parents=True, exist_ok=True)
+        manifest_paths: list[Path] = []
+        for group, payload, prediction_files in (
+            ("baseline", baseline_payload, baseline_files),
+            ("ablation", ablation_payload, ablation_files),
+        ):
+            report_key = "per_system_reports" if group == "baseline" else "per_variant_reports"
+            reports = payload.get(report_key)
+            if not isinstance(reports, dict):
+                raise RuntimeError(f"{group} comparison is missing {report_key}.")
+            for system_id, prediction_path in prediction_files.items():
+                individual = reports.get(system_id)
+                if not isinstance(individual, dict):
+                    raise RuntimeError(f"{group} report missing evaluated output for {system_id}.")
+                individual_path = report_dir / f"{system_id}.json"
+                individual_path.write_text(
+                    json.dumps(individual, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+                )
+                manifest_path = manifest_dir / f"{system_id}.manifest.json"
+                run([PYTHON, str(ROOT / "scripts/evaluation/package_evaluation_run.py"),
+                     "--benchmark", str(benchmark), "--predictions", str(prediction_path),
+                     "--report", str(individual_path), "--code-revision", args.code_revision,
+                     "--output", str(manifest_path)])
+                manifest_paths.append(manifest_path)
+
+        error_json = output / "error_analysis.json"
+        error_md = output / "error_analysis.md"
+        run([PYTHON, str(ROOT / "scripts/evaluation/analyze_evaluation_errors.py"),
+             "--report", str(baseline_report), "--system", "discoveryai_full",
+             "--json-output", str(error_json), "--markdown-output", str(error_md)])
+        dossier_json = output / "evaluation_dossier.json"
+        dossier_md = output / "evaluation_dossier.md"
+        dossier_command = [
+            PYTHON, str(ROOT / "scripts/evaluation/assemble_evaluation_dossier.py"),
+            "--baseline", str(baseline_report), "--ablation", str(ablation_report),
+            "--error-analysis", str(error_json), "--json-output", str(dossier_json),
+            "--markdown-output", str(dossier_md),
+        ]
+        for manifest_path in manifest_paths:
+            dossier_command.extend(["--manifest", str(manifest_path)])
+        run(dossier_command)
+        summary["steps"]["evidence_package"] = {
+            "individual_run_reports": len(list(report_dir.glob("*.json"))),
+            "run_manifests": len(manifest_paths),
+            "error_analysis": {"file_name": error_json.name, "sha256": sha256(error_json)},
+            "dossier": {"json": {"file_name": dossier_json.name, "sha256": sha256(dossier_json)},
+                        "markdown": {"file_name": dossier_md.name, "sha256": sha256(dossier_md)}},
+        }
         summary["status"] = "completed"
     except Exception as exc:
         summary["status"] = "blocked_or_failed"
