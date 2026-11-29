@@ -1,6 +1,6 @@
 # Scientific Evaluation Status
 
-**Status snapshot:** 2026-11-28  
+**Status snapshot:** 2026-11-29  
 **Purpose:** distinguish implemented evaluation tooling, completed public-benchmark measurements, preliminary experiments, and pending scientific validation.
 
 ## 0. Live engineering smoke test (2026-11-28)
@@ -138,7 +138,23 @@ QASPER results do not establish that DiscoveryAI identifies research gaps, gener
 6. Run evaluation, agreement, and per-record error analysis.
 7. Archive run manifests, predictions, reports, and code revision.
 
-## 5. Research integrity and release rule
+## 5. Completion tracker
+
+| Work item | Current state | Evidence and remaining work |
+|---|---|---|
+| QASPER dataset preparation | Complete | QASPER v0.3.0 normalization, split isolation, gold/input separation, and checksums are documented. |
+| QASPER extractive validation | Complete | 1,005/1,005 predictions; Answer F1 0.0753 and Evidence F1 0.1582. This is not an LLM-RAG or research-gap result. |
+| QASPER Gemini LLM-RAG | Partial | 663/1,005 predictions saved; 342 remain. Resume support exists. |
+| DiscoveryGapBench tooling | Implemented | Schema, rubric, adjudication-aware runner, provenance checks, metrics, and manifest tooling exist. |
+| Expert annotations | Pending | No populated, independently annotated and adjudicated gold set is evidenced. Need two qualified annotators and adjudication. |
+| Five-system baselines | Harness implemented; experiments pending | Need real predictions for LLM-only, vector RAG, GraphRAG, hybrid retrieval, and full DiscoveryAI on identical records. |
+| Ablation studies | Harness implemented; experiments pending | Need controlled predictions for all six configurations and comparable evaluation. |
+| Error analysis | Pending | Need held-out predictions and per-record review of false positives, unsupported claims, evidence failures, and disagreements. |
+| Reproducible final report | Pending | Need frozen corpus, annotations, predictions, configs, code revision, metrics, uncertainty, and limitations archived together. |
+
+**Execution constraint:** the remaining Gemini LLM-RAG predictions depend on provider quota/availability. Code cannot create quota. Resume the existing run after quota is available; do not restart from zero or commit API credentials.
+
+## 6. Research integrity and release rule
 
 - Scope novelty statements to a named corpus snapshot and search protocol.
 - Preserve provenance from claims to papers, documents, and chunks.
