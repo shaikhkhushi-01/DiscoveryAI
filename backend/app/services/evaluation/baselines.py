@@ -22,6 +22,10 @@ HIGHER_IS_BETTER = (
     "evidence_stance_accuracy",
 )
 LOWER_IS_BETTER = ("rating_mae",)
+SHARED_EXECUTION_FIELDS = (
+    "code_revision", "model_provider", "model_name", "prompt_version",
+    "embedding_model", "retrieval_config",
+)
 
 
 def _read_prediction(path: str | Path) -> dict[str, Any]:
@@ -54,6 +58,7 @@ def compare_baselines(
     reports: dict[str, dict[str, Any]] = {}
     record_metrics: dict[str, dict[str, dict[str, float]]] = {}
     reference_signature: tuple[Any, ...] | None = None
+    execution_signature: tuple[Any, ...] | None = None
     for system in BASELINE_SYSTEMS:
         payload = _read_prediction(prediction_files[system])
         metadata = payload.get("run_metadata")
@@ -61,6 +66,20 @@ def compare_baselines(
             raise ValueError(f"{system}: run_metadata must be an object")
         if metadata.get("system_id") != system:
             raise ValueError(f"{system}: run_metadata.system_id must equal {system!r}")
+        current_execution = tuple(metadata.get(field) for field in SHARED_EXECUTION_FIELDS)
+        if any(not isinstance(value, str) or not value.strip() for value in current_execution):
+            raise ValueError(f"{system}: shared execution metadata must be populated: {SHARED_EXECUTION_FIELDS}")
+        if execution_signature is None:
+            execution_signature = current_execution
+        elif current_execution != execution_signature:
+            mismatches = [
+                field for field, value, expected in zip(
+                    SHARED_EXECUTION_FIELDS, current_execution, execution_signature
+                ) if value != expected
+            ]
+            raise ValueError(
+                f"baseline runs must share execution conditions; mismatched fields: {mismatches}"
+            )
 
         # Validate structure before inspecting evidence counts. This keeps malformed
         # JSON artifacts on the documented ValueError path instead of leaking
@@ -152,7 +171,7 @@ def compare_baselines(
             "Comparison is valid only for this adjudicated split and frozen corpus snapshot.",
             "The evidence budget caps returned evidence items; it does not equalize token cost or model compute.",
             "Baseline quality depends on externally generated predictions and recorded configurations.",
-            "LLM-only may return no evidence; evidence metrics therefore reflect its lack of traceable citations.",
+            "The current llm_only adapter is a closed-book abstention control: it is forced to inconclusive with zero ratings and no evidence because it cannot establish corpus-bounded claims. It is not a conventional free-form LLM-only baseline and should not be interpreted as a competitive system.",
             "Paired bootstrap intervals are descriptive and are not a substitute for a pre-registered significance test.",
             "No system is declared superior without a sufficiently sized expert-annotated benchmark.",
         ],
