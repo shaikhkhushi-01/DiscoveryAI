@@ -93,6 +93,30 @@ def test_duplicate_record_ids_are_rejected():
     assert any("duplicated" in error for error in report.errors)
 
 
+
+def test_adjudicated_record_requires_two_distinct_annotators():
+    data = valid_benchmark()
+    data["records"][0]["annotations"]["annotator_ids"] = ["annotator-a"]
+    report = validate_benchmark(data)
+    assert not report.valid
+    assert any("at least two distinct annotator IDs" in error for error in report.errors)
+
+
+def test_adjudicated_record_rejects_duplicate_annotator_ids():
+    data = valid_benchmark()
+    data["records"][0]["annotations"]["annotator_ids"] = ["annotator-a", "annotator-a"]
+    report = validate_benchmark(data)
+    assert not report.valid
+    assert any("annotator_ids must be unique" in error for error in report.errors)
+
+
+def test_pending_record_may_have_one_annotator_during_draft():
+    data = valid_benchmark([valid_record(status="pending")])
+    data["records"][0]["annotations"]["annotator_ids"] = ["annotator-a"]
+    report = validate_benchmark(data)
+    assert report.valid
+    assert report.evaluable_count == 0
+
 def test_placeholder_template_is_not_valid_gold_data():
     repo_root = Path(__file__).resolve().parents[3]
     template = json.loads(
