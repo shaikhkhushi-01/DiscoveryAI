@@ -171,6 +171,11 @@ def validate_benchmark(data: Any) -> ValidationReport:
         annotators = annotations.get("annotator_ids")
         if not isinstance(annotators, list) or not annotators or any(not _nonempty(a) for a in annotators):
             report.errors.append(f"{path}.annotations.annotator_ids must contain pseudonymous IDs")
+            annotator_ids: set[str] = set()
+        else:
+            annotator_ids = set(annotators)
+            if len(annotator_ids) != len(annotators):
+                report.errors.append(f"{path}.annotations.annotator_ids must be unique")
         try:
             date.fromisoformat(annotations.get("annotated_at", ""))
         except (TypeError, ValueError):
@@ -178,8 +183,11 @@ def validate_benchmark(data: Any) -> ValidationReport:
         annotation_state = annotations.get("adjudication_status")
         if annotation_state not in ANNOTATION_STATES:
             report.errors.append(f"{path}.annotations.adjudication_status must be pending or adjudicated")
-        if annotation_state == "adjudicated" and not _nonempty(annotations.get("adjudication_notes")):
-            report.errors.append(f"{path}.annotations.adjudication_notes is required for adjudicated records")
+        if annotation_state == "adjudicated":
+            if len(annotator_ids) < 2:
+                report.errors.append(f"{path}.annotations.adjudicated records require at least two distinct annotator IDs")
+            if not _nonempty(annotations.get("adjudication_notes")):
+                report.errors.append(f"{path}.annotations.adjudication_notes is required for adjudicated records")
         if record.get("split") not in SPLITS:
             report.errors.append(f"{path}.split must be one of {sorted(SPLITS)}")
 
