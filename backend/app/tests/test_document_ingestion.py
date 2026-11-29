@@ -1,4 +1,4 @@
-from app.services.document_ingestion import checksum, clean_text, detect_sections, validate_pdf, DocumentIngestionError
+from app.services.document_ingestion import checksum, clean_text, detect_sections, validate_pdf, parse_pdf, DocumentIngestionError
 
 def test_pdf_validation():
     validate_pdf(b"%PDF-1.7 fake", "paper.pdf", "application/pdf")
