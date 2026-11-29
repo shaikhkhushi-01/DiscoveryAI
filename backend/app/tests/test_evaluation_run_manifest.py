@@ -126,3 +126,23 @@ def test_manifest_requires_code_revision(tmp_path, monkeypatch):
         build_run_manifest(
             benchmark_path=benchmark, predictions_path=predictions, report_path=report,
         )
+
+
+def test_manifest_uses_distinct_ablation_id_as_system_identity(tmp_path):
+    benchmark, predictions, report = _fixtures(tmp_path)
+    metadata = json.loads(predictions.read_text())["run_metadata"]
+    metadata["system_id"] = "discoveryai"
+    metadata["ablation_id"] = "without_graph_retrieval"
+    prediction_payload = json.loads(predictions.read_text())
+    prediction_payload["run_metadata"] = metadata
+    predictions.write_text(json.dumps(prediction_payload))
+    report_payload = json.loads(report.read_text())
+    report_payload["run_metadata"] = metadata
+    report.write_text(json.dumps(report_payload))
+    manifest = build_run_manifest(
+        benchmark_path=benchmark, predictions_path=predictions, report_path=report,
+        code_revision="abc123",
+    )
+    assert manifest["system_id"] == "without_graph_retrieval"
+    assert manifest["system_family"] == "discoveryai"
+    assert manifest["ablation_id"] == "without_graph_retrieval"
