@@ -129,13 +129,18 @@ async def generate_ablation_prediction(
         if len(evidence_items) >= evidence_budget:
             break
 
+    candidate = record.get("candidate_gap") if isinstance(record.get("candidate_gap"), dict) else {}
+    candidate_title = str(candidate.get("title") or query).strip()
+    candidate_description = str(candidate.get("description") or "").strip()
+    candidate_type = str(candidate.get("gap_type") or "").strip()
+
     auxiliary: dict[str, Any] = {}
     if config.research_critic:
-        # Critic receives exactly the current variant's retrieved records. In the
-        # graph-only arm, metadata without text is not passed off as review evidence.
+        # Critic receives the candidate claim and exactly this variant's retrieved
+        # records; graph metadata without text is never passed off as review evidence.
         critic_hits = [item for item in retrieved if item.get("text") or item.get("excerpt")]
         auxiliary["research_critic"] = await critique_research_gap(
-            query, "", min(evidence_budget, 8), retrieved_hits=critic_hits,
+            candidate_title, candidate_description, min(evidence_budget, 8), retrieved_hits=critic_hits,
         )
     if config.temporal_signals:
         # Exact topic lookup can legitimately return no rows; absence is recorded,
@@ -155,6 +160,10 @@ async def generate_ablation_prediction(
         auxiliary["discovery_score"] = compute_discovery_score(score_input)
 
     prompt = f"""Research question: {query}
+Candidate research gap:
+- Title: {candidate_title}
+- Description: {candidate_description or "Not supplied"}
+- Type: {candidate_type or "Not supplied"}
 
 Traceable text evidence (exclusive source for paper claims):
 {json.dumps(evidence_items, ensure_ascii=False)}
