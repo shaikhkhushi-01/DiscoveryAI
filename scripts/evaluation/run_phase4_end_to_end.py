@@ -187,7 +187,7 @@ def main() -> int:
                     raise RuntimeError(f"{group} report missing evaluated output for {system_id}.")
                 individual_path = report_dir / f"{system_id}.json"
                 individual_path.write_text(
-                    json.dumps(individual, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+                    json.dumps(individual, indent=2, sort_keys=True) + "\n", encoding="utf-8"
                 )
                 manifest_path = manifest_dir / f"{system_id}.manifest.json"
                 run([PYTHON, str(ROOT / "scripts/evaluation/package_evaluation_run.py"),
