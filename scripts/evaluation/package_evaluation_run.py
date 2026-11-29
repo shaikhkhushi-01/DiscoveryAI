@@ -116,6 +116,20 @@ def build_run_manifest(
         raise ValueError(
             "evaluation report evaluated_record_count does not match the number of prediction records"
         )
+    report_rows = report.get("per_record")
+    if not isinstance(report_rows, list):
+        raise ValueError("evaluation report must contain a per_record array")
+    report_ids = []
+    for index, row in enumerate(report_rows):
+        if not isinstance(row, dict) or not isinstance(row.get("record_id"), str) or not row["record_id"].strip():
+            raise ValueError(f"evaluation report per_record[{index}].record_id must be a non-empty string")
+        report_ids.append(row["record_id"])
+    if len(report_ids) != len(set(report_ids)):
+        raise ValueError("evaluation report contains duplicate per_record IDs")
+    if set(report_ids) != set(predicted_ids):
+        raise ValueError("evaluation report per_record IDs do not match prediction record IDs")
+    if len(report_ids) != evaluated_count:
+        raise ValueError("evaluation report per_record length does not match evaluated_record_count")
     corpus_ids = benchmark_meta.get("corpus_ids")
     if not isinstance(corpus_ids, list) or not corpus_ids or any(
         not isinstance(item, str) or not item.strip() for item in corpus_ids
