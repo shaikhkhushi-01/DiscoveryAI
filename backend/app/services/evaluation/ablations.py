@@ -7,6 +7,11 @@ from typing import Any
 
 from app.services.evaluation.runner import _bootstrap_mean_ci, evaluate_benchmark
 
+SHARED_EXECUTION_FIELDS = (
+    "code_revision", "model_provider", "model_name", "prompt_version",
+    "embedding_model", "retrieval_config",
+)
+
 ABLATION_VARIANTS = (
     "full", "without_vector_retrieval", "without_graph_retrieval",
     "without_research_critic", "without_temporal_signals", "without_discovery_score",
@@ -26,10 +31,25 @@ def compare_ablations(benchmark_path: str | Path, prediction_files: dict[str, st
 
     reports: dict[str, dict[str, Any]] = {}
     signature: tuple[Any, ...] | None = None
+    execution_signature: tuple[Any, ...] | None = None
     records: dict[str, dict[str, dict[str, float]]] = {}
     for variant in ABLATION_VARIANTS:
         report = evaluate_benchmark(benchmark_path, prediction_files[variant], split=split)
         metadata = report["run_metadata"]
+        current_execution = tuple(metadata.get(field) for field in SHARED_EXECUTION_FIELDS)
+        if any(not isinstance(value, str) or not value.strip() for value in current_execution):
+            raise ValueError(f"{variant}: shared execution metadata must be populated: {SHARED_EXECUTION_FIELDS}")
+        if execution_signature is None:
+            execution_signature = current_execution
+        elif current_execution != execution_signature:
+            mismatches = [
+                field for field, value, expected in zip(
+                    SHARED_EXECUTION_FIELDS, current_execution, execution_signature
+                ) if value != expected
+            ]
+            raise ValueError(
+                f"ablation runs must share execution conditions; mismatched fields: {mismatches}"
+            )
         if metadata.get("ablation_id") != variant:
             raise ValueError(f"{variant}: run_metadata.ablation_id must equal {variant!r}")
         disabled = metadata.get("disabled_components")
