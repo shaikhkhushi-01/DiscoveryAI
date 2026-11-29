@@ -17,9 +17,26 @@ METRICS = (
 )
 
 
-def analyze_report(report: Any) -> dict[str, Any]:
+def analyze_report(report: Any, system_id: str | None = None) -> dict[str, Any]:
     if not isinstance(report, dict):
         raise ValueError("evaluation report root must be an object")
+    # Comparison artifacts wrap the original evaluator report per system/variant.
+    # Select one explicitly so error analysis never mixes different systems.
+    if not isinstance(report.get("per_record"), list):
+        containers = (("per_system_reports", "system"), ("per_variant_reports", "variant"))
+        selected = None
+        for container_key, label in containers:
+            collection = report.get(container_key)
+            if isinstance(collection, dict):
+                if system_id is None:
+                    raise ValueError(f"{container_key} requires --system to select one {label}")
+                selected = collection.get(system_id)
+                if selected is None:
+                    raise ValueError(f"{label} {system_id!r} not found in {container_key}")
+                break
+        if selected is None:
+            raise ValueError("evaluation report must contain per_record or a supported comparison report")
+        report = selected
     benchmark = report.get("benchmark")
     if not isinstance(benchmark, dict):
         raise ValueError("evaluation report must contain benchmark metadata")
@@ -129,12 +146,13 @@ def render_markdown(analysis: dict[str, Any]) -> str:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--report", required=True, type=Path)
+    parser.add_argument("--system", help="System ID or ablation variant when input is a comparison artifact")
     parser.add_argument("--json-output", required=True, type=Path)
     parser.add_argument("--markdown-output", required=True, type=Path)
     args = parser.parse_args()
     try:
         report = json.loads(args.report.read_text(encoding="utf-8"))
-        analysis = analyze_report(report)
+        analysis = analyze_report(report, system_id=args.system)
         args.json_output.parent.mkdir(parents=True, exist_ok=True)
         args.markdown_output.parent.mkdir(parents=True, exist_ok=True)
         args.json_output.write_text(json.dumps(analysis, indent=2, sort_keys=True) + "\n", encoding="utf-8")
