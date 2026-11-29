@@ -138,7 +138,7 @@ QASPER results do not establish that DiscoveryAI identifies research gaps, gener
 6. Run evaluation, agreement, and per-record error analysis.
 7. Archive run manifests, predictions, reports, and code revision.
 
-## 5. Completion tracker
+## 6. Completion tracker
 
 | Work item | Current state | Evidence and remaining work |
 |---|---|---|
@@ -154,7 +154,7 @@ QASPER results do not establish that DiscoveryAI identifies research gaps, gener
 
 **Execution constraint:** the remaining Gemini LLM-RAG predictions depend on provider quota/availability. Code cannot create quota. Resume the existing run after quota is available; do not restart from zero or commit API credentials.
 
-## 6. Research integrity and release rule
+## 7. Research integrity and release rule
 
 - Scope novelty statements to a named corpus snapshot and search protocol.
 - Preserve provenance from claims to papers, documents, and chunks.
