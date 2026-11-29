@@ -17,6 +17,29 @@ class _FakeProvider:
 
 
 class PredictionAdapterTests(unittest.IsolatedAsyncioTestCase):
+    async def test_candidate_gap_is_passed_to_baseline_model(self):
+        record = {
+            "record_id": "candidate-1",
+            "research_question": "How should long-context robustness be evaluated?",
+            "candidate_gap": {
+                "title": "Robustness under long contexts",
+                "description": "Evaluate method X on held-out long-context benchmarks.",
+                "gap_type": "evaluation",
+            },
+        }
+        provider = _FakeProvider({
+            "gap_status": "inconclusive",
+            "ratings": {field: 0 for field in adapters.RATING_FIELDS},
+            "evidence": [],
+        })
+        with patch.dict(adapters.RETRIEVERS, {"vector_rag": AsyncMock(return_value=[])}), \
+             patch.object(adapters, "get_llm_provider", return_value=provider):
+            await adapters.generate_prediction("vector_rag", record)
+        prompt = provider.calls[0][0][0]
+        self.assertIn("Robustness under long contexts", prompt)
+        self.assertIn("held-out long-context benchmarks", prompt)
+        self.assertIn("evaluation", prompt)
+
     async def test_prediction_attaches_only_allowlisted_retrieved_evidence(self):
         record = {"record_id": "r1", "research_question": "Does method X improve NLP evaluation?"}
         retrieved = [{
@@ -149,10 +172,6 @@ class PredictionAdapterTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(result["gap_status"], "inconclusive")
         self.assertEqual(result["ratings"], {field: 0 for field in adapters.RATING_FIELDS})
         self.assertEqual(result["evidence"], [])
-
-
-if __name__ == "__main__":
-    unittest.main()
 
 
     async def test_full_discoveryai_uses_all_declared_auxiliary_components(self):
