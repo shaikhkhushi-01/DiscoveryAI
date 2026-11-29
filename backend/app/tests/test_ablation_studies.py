@@ -68,3 +68,12 @@ def test_ablation_comparison_rejects_different_corpus_snapshot(tmp_path):
     paths["without_temporal_signals"].write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError, match="corpus_id does not match"):
         compare_ablations(benchmark, paths)
+
+
+def test_ablation_comparison_rejects_mismatched_execution_conditions(tmp_path):
+    benchmark, paths = _inputs(tmp_path)
+    payload = json.loads(paths["without_temporal_signals"].read_text(encoding="utf-8"))
+    payload["run_metadata"]["prompt_version"] = "different-prompt"
+    paths["without_temporal_signals"].write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="share execution conditions"):
+        compare_ablations(benchmark, paths)
