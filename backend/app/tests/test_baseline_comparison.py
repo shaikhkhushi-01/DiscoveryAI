@@ -77,3 +77,12 @@ def test_comparison_rejects_different_corpus_metadata(tmp_path):
     paths["graph_rag"].write_text(json.dumps(payload), encoding="utf-8")
     with pytest.raises(ValueError, match="corpus_id does not match"):
         compare_baselines(benchmark, paths)
+
+
+def test_comparison_rejects_mismatched_execution_conditions(tmp_path):
+    benchmark, paths = _write_baseline_inputs(tmp_path)
+    payload = json.loads(paths["graph_rag"].read_text(encoding="utf-8"))
+    payload["run_metadata"]["model_name"] = "different-model"
+    paths["graph_rag"].write_text(json.dumps(payload), encoding="utf-8")
+    with pytest.raises(ValueError, match="share execution conditions"):
+        compare_baselines(benchmark, paths)
