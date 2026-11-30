@@ -10,8 +10,10 @@ from app.services.evaluation import ablation_prediction_adapters as adapters
 class _FakeProvider:
     def __init__(self, result):
         self.result = result
+        self.calls = []
 
     async def structured(self, *args, **kwargs):
+        self.calls.append((args, kwargs))
         return self.result
 
 
