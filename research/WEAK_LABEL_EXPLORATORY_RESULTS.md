@@ -88,3 +88,8 @@ This shows that a nearest abstract can be retrieved yet its copied label can hav
 ## Reproducibility
 
 Implementation: `scripts/evaluation/import_weak_label_research_gap_dataset.py` and `scripts/evaluation/weak_label_exploratory_baseline.py`. Protocol: `research/weak_label_exploratory_baseline_protocol.md`. Full per-record JSON outputs were generated locally and are not committed.
+
+
+## Test-set error analysis
+
+A separate error analysis was completed for the 333-record test split. Token F1 was below 0.10 for 67 records (20.1%) and exactly zero for 7 (2.1%). Spearman association between nearest-neighbour cosine similarity and token F1 was weak (rho=0.105, p=0.0558); cosine similarity therefore should not be treated as a reliable proxy for gap-label overlap. Three zero-overlap examples and one high-overlap example, category observations, and controlled next-step recommendations are documented in [WEAK_LABEL_TFIDF_ERROR_ANALYSIS.md](WEAK_LABEL_TFIDF_ERROR_ANALYSIS.md). These are descriptive checks against LLM-generated labels, not human-adjudicated error labels.
