@@ -73,10 +73,10 @@ The evaluator is adapted from the AllenAI QASPER LED baseline evaluator, pinned 
 
 | Metric | Extractive | Gemini LLM-RAG (incomplete) |
 |---|---:|---:|
-| Recall@5 | 0.4094 | 0.1865 |
-| Precision@5 | 0.1275 | 0.0538 |
-| MRR@5 | 0.3081 | 0.2327 |
-| nDCG@5 | 0.2946 | 0.1893 |
+| Recall@5 | 0.4094 | Historical partial run: 0.1865 (not current/full validation) |
+| Precision@5 | 0.1275 | Historical partial run: 0.0538 (not current/full validation) |
+| MRR@5 | 0.3081 | Historical partial run: 0.2327 (not current/full validation) |
+| nDCG@5 | 0.2946 | Historical partial run: 0.1893 (not current/full validation) |
 
 Evidence mapping and coverage:
 
@@ -84,7 +84,7 @@ Evidence mapping and coverage:
 - Gold text-evidence chunk coverage: 94.69%.
 - 253 figure/table evidence entries excluded from text retrieval metrics.
 - Extractive: 1,005 predictions; 888 questions evaluated; 5,009 returned paragraphs, all exact matches to corpus chunks.
-- Gemini LLM-RAG: 663 predictions; 342 missing; 888 questions evaluated; 603 with retrievable gold; 658 questions returned zero evidence; 473 returned paragraphs, all exact matches to corpus chunks.
+- Gemini LLM-RAG historical partial artifact: 663 predictions; 342 missing; 888 questions evaluated; 603 with retrievable gold; 658 questions returned zero evidence; 473 returned paragraphs, all exact matches to corpus chunks. This is superseded by the newest generation artifact (495/1,005 predictions) and is not a current complete evaluation.
 
 **Interpretation limits:**
 
@@ -195,3 +195,30 @@ The latest main-branch CI run 46595678968 completed successfully on the same com
 **Important separation:** The Mendeley weak-label corpus is LLM-inferred and lacks expert adjudication and traceable full-text evidence. Any experiment using it must be titled weak-label exploratory text-similarity analysis and must not be presented as DiscoveryGapBench performance, evidence-grounded retrieval accuracy, or research-gap discovery effectiveness.
 
 **Overall status:** Engineering evaluation tooling and the QASPER extractive validation are complete. QASPER LLM-RAG is partial and quota-blocked. DiscoveryGapBench human validation and controlled baseline/ablation experiments remain pending; deployment re-verification and final portfolio defence preparation remain to be done.
+
+
+## 10. DiscoveryGapBench / baselines / ablations execution audit — 2026-12-01
+
+A repository-tree and artifact audit was performed against `main`. The following are the actual findings, not planned outcomes:
+
+- No populated `data/evaluation/discovery_gap_bench.json` is present in the tracked repository.
+- No source CSV or imported JSON artifact for the Mendeley weak-label dataset is present in the tracked repository. The importer and exploratory TF-IDF script exist, but the input data required to execute them is absent.
+- No independently annotated or adjudicated DiscoveryGapBench records are present.
+- No valid prediction artifacts for the five baseline systems or six ablation variants are present.
+- The end-to-end Phase 4 runner requires an adjudicated benchmark and a live backend/provider/index environment. It is designed to stop rather than manufacture labels or predictions.
+- Consequently, no DiscoveryGapBench scores, baseline rankings, ablation deltas, expert agreement statistics, or held-out error-analysis findings can currently be reported.
+
+### Available external weak-label resource
+
+The Mendeley V2 dataset (DOI `10.17632/px9xd7tw8n.2`) describes 3,326 arXiv papers with LLM-generated limitation, research-gap, and importance text. Its own documentation states that labels were generated from title/abstract and were not human-expert validated. The repository importer deliberately marks it `not_gold_benchmark_compatible`. It is suitable only for a separate weak-label exploratory text-similarity/label-transfer experiment. It has no full-text evidence or document/chunk provenance, so it cannot support evidence-grounded DiscoveryGapBench metrics.
+
+### Work that is ready to execute once the missing inputs exist
+
+1. Download and checksum the Mendeley V2 source CSV; run `scripts/evaluation/import_weak_label_research_gap_dataset.py`.
+2. Run `scripts/evaluation/weak_label_exploratory_baseline.py` on the fixed train-to-validation split first; report lexical overlap and nearest-neighbour similarity only as weak-label descriptive results.
+3. Keep DiscoveryGapBench separate. Populate a corpus-linked benchmark and obtain two independent annotations plus adjudication before scoring.
+4. Generate five independently produced same-record baseline predictions and six independently executed ablation configurations; do not copy/relabel outputs.
+5. Run the evaluator and per-record error analysis only after those artifacts exist.
+
+**No new empirical score is claimed in this audit.** The external dataset file is not present in the GitHub repository or the available run artifacts, and this session cannot truthfully report a completed execution without that input. Human annotation, adjudication, and configured live model/index services are also external prerequisites.
+
