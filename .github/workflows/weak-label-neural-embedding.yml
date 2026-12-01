@@ -20,23 +20,10 @@ jobs:
           python-version: "3.11"
           cache: pip
 
-      - name: Download public Mendeley V2 dataset
+      - name: Verify uploaded dataset file
         run: |
-          python - <<'PY'
-          import urllib.request, zipfile, io, pathlib
-          url = "https://api.data.mendeley.com/datasets/px9xd7tw8n/zip/file_downloaded?version=2"
-          request = urllib.request.Request(url, headers={"User-Agent": "DiscoveryAI-research-evaluation/1.0"})
-          with urllib.request.urlopen(request, timeout=120) as response:
-              archive_bytes = response.read()
-          archive = zipfile.ZipFile(io.BytesIO(archive_bytes))
-          candidates = [n for n in archive.namelist() if n.lower().endswith("gaps_v2.csv")]
-          if not candidates:
-              raise SystemExit("gaps_v2.csv not found in Mendeley V2 archive: " + repr(archive.namelist()))
-          target = pathlib.Path("data/external/gaps_v2.csv")
-          target.parent.mkdir(parents=True, exist_ok=True)
-          target.write_bytes(archive.read(candidates[0]))
-          print(f"Downloaded {candidates[0]} ({target.stat().st_size} bytes)")
-          PY
+          test -f data/external/gaps_v2.csv || (echo "Missing data/external/gaps_v2.csv. Upload the public Mendeley V2 gaps_v2.csv to this repository path first." && exit 1)
+          ls -lh data/external/gaps_v2.csv
 
       - name: Install experiment dependencies
         run: |
