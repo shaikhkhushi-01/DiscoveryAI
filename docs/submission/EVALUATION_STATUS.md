@@ -1,6 +1,6 @@
 # Scientific Evaluation Status
 
-**Status snapshot:** 2026-11-29  
+**Status snapshot:** 2026-12-01 (latest verified evidence)  
 **Purpose:** distinguish implemented evaluation tooling, completed public-benchmark measurements, preliminary experiments, and pending scientific validation.
 
 ## 0. Live engineering smoke test (2026-11-28)
@@ -144,7 +144,7 @@ QASPER results do not establish that DiscoveryAI identifies research gaps, gener
 |---|---|---|
 | QASPER dataset preparation | Complete | QASPER v0.3.0 normalization, split isolation, gold/input separation, and checksums are documented. |
 | QASPER extractive validation | Complete | 1,005/1,005 predictions; Answer F1 0.0753 and Evidence F1 0.1582. This is not an LLM-RAG or research-gap result. |
-| QASPER Gemini LLM-RAG | Partial | 663/1,005 predictions saved; 342 remain. Resume support exists. |
+| QASPER Gemini LLM-RAG | Partial; latest artifact supersedes older snapshot | 495/1,005 unique predictions in latest verified artifact (run 46596030503); 510 remain. Gemini HTTP 429 stopped generation. |
 | DiscoveryGapBench tooling | Implemented | Schema, rubric, adjudication-aware runner, provenance checks, metrics, and manifest tooling exist. |
 | Expert annotations | Pending | No populated, independently annotated and adjudicated gold set is evidenced. Need two qualified annotators and adjudication. |
 | Five-system baselines | Harness implemented; experiments pending | Need real predictions for LLM-only, vector RAG, GraphRAG, hybrid retrieval, and full DiscoveryAI on identical records. |
@@ -165,3 +165,33 @@ QASPER results do not establish that DiscoveryAI identifies research gaps, gener
 - Do not claim DiscoveryGapBench performance, baseline superiority, ablation effects, or expert agreement until the required real artifacts have been evaluated.
 
 **Overall status:** evaluation tooling is implemented and preliminary QASPER validation experiments exist. Complete Gemini validation, DiscoveryGapBench expert validation, and controlled baseline/ablation experiments remain pending.
+
+
+## 8. Latest verification — 2026-12-01
+
+The previous 663-prediction figure describes an earlier artifact and is not the current resume point. The newest GitHub Actions run is 46596030503 (commit 77a66b23f771050c02e1e0f0f881dd8caccccc0e). Its uploaded artifact 15461846168 was downloaded and inspected: predictions/validation.llm_rag.jsonl contains 495 lines and 495 unique question IDs. The generator restored 492 predictions from the previous artifact and saved three more before Gemini returned HTTP 429. Therefore 510 of 1,005 validation predictions remain. The artifact was uploaded successfully; answer/evidence and retrieval evaluators did not run because generation did not complete.
+
+The latest main-branch CI run 46595678968 completed successfully on the same commit. This confirms the configured CI jobs passed for that revision; it is not proof of live external-service health or scientific validation.
+
+## 9. Portfolio completion tracker — current
+
+| Workstream | Verified state | Remaining |
+|---|---|---|
+| QASPER dataset + extractive baseline | Complete; 1,005/1,005 validation questions, Answer F1 0.0753, Evidence F1 0.1582 | Keep test split locked. |
+| QASPER Gemini LLM-RAG | Partial; 495/1,005 unique predictions in latest artifact; HTTP 429 | Resume from run 46596030503 after quota is available; then run evaluators and error analysis. |
+| DiscoveryGapBench design/tooling | Implemented: schema, rubric, adjudication-aware evaluator, provenance validation, metrics, baseline/ablation harnesses | No expert gold records available in repository evidence. |
+| DiscoveryGapBench actual scoring | Not run | A weak-label dataset may support a separate exploratory text-similarity analysis only; it cannot be scored as gold. |
+| Human validation | Not conducted | Explicitly disclose; do not claim agreement or adjudication. |
+| Five-system baselines | Harness exists; no valid prediction artifacts found | Need same-record independently generated predictions. |
+| Six ablations | Harness exists; no valid prediction artifacts found | Need six controlled independent runs and paired comparison. |
+| Error analysis | Tooling exists; no complete held-out predictions to analyze | Run after valid predictions exist; classify unsupported claims, missed evidence, contradictions, and failure types. |
+| Research report | Draft and protocol documentation exist | Add measured results only after experiments; report negative results and uncertainty. |
+| GitHub CI | Latest main CI run 46595678968 passed | Continue monitoring future commits. |
+| Live backend/frontend | URLs and demo journey documented; this check did not independently verify current live responses | Recheck API health, dependency health, frontend load, and end-to-end demo. |
+| MBZUAI portfolio | Project, architecture, evaluation status, presentation outline, and demo script exist | Finalize evidence-backed slides, live demo fallback, reproducibility appendix, and technical-defence answers. |
+
+**Current defensible claim:** DiscoveryAI has a deployed research prototype, passing main-branch CI on the latest verified revision, a manually verified single-question evidence-citation demo (28 Nov 2026), and a completed QASPER v0.3.0 BM25 extractive validation comparison. DiscoveryGapBench expert validation, five-system experiments, six ablations, and full Gemini LLM-RAG validation are not complete.
+
+**Important separation:** The Mendeley weak-label corpus is LLM-inferred and lacks expert adjudication and traceable full-text evidence. Any experiment using it must be titled weak-label exploratory text-similarity analysis and must not be presented as DiscoveryGapBench performance, evidence-grounded retrieval accuracy, or research-gap discovery effectiveness.
+
+**Overall status:** Engineering evaluation tooling and the QASPER extractive validation are complete. QASPER LLM-RAG is partial and quota-blocked. DiscoveryGapBench human validation and controlled baseline/ablation experiments remain pending; deployment re-verification and final portfolio defence preparation remain to be done.
