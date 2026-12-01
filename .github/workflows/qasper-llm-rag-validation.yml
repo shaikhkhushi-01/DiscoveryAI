@@ -89,6 +89,35 @@ jobs:
               with urllib.request.urlopen(request, timeout=60) as response:
                   return response.read()
 
+          def download_artifact(artifact_id):
+              # GitHub's artifact endpoint redirects to a short-lived signed
+              # storage URL. Do not forward the GitHub bearer token to that host.
+              url = f"{api}/repos/{repo}/actions/artifacts/{artifact_id}/zip"
+              request = urllib.request.Request(url, headers=headers)
+              no_redirect = urllib.request.build_opener(
+                  urllib.request.HTTPHandler(),
+                  urllib.request.HTTPSHandler(),
+                  type("NoRedirect", (urllib.request.HTTPRedirectHandler,), {
+                      "redirect_request": lambda self, req, fp, code, msg, hdrs, newurl: None
+                  })(),
+              )
+              try:
+                  with no_redirect.open(request, timeout=60) as response:
+                      return response.read()
+              except urllib.error.HTTPError as error:
+                  if error.code not in (301, 302, 303, 307, 308):
+                      raise
+                  signed_url = error.headers.get("Location")
+                  if not signed_url:
+                      raise SystemExit("GitHub artifact response did not include a download location")
+              # Signed URL is self-authenticating; GitHub API credentials must
+              # not be sent to the external artifact-storage host.
+              signed_request = urllib.request.Request(
+                  signed_url, headers={"User-Agent": "DiscoveryAI-QASPER-resume"}
+              )
+              with urllib.request.urlopen(signed_request, timeout=180) as response:
+                  return response.read()
+
           listing = json.loads(get(f"{api}/repos/{repo}/actions/runs/{run_id}/artifacts"))
           matches = [
               item for item in listing.get("artifacts", [])
@@ -108,7 +137,7 @@ jobs:
               f"Found {len(matches)} unexpired artifact(s); restoring newest "
               f"artifact {artifact_id} created at {selected.get('created_at')}"
           )
-          archive = get(f"{api}/repos/{repo}/actions/artifacts/{artifact_id}/zip")
+          archive = download_artifact(artifact_id)
           pathlib.Path("qasper-resume.zip").write_bytes(archive)
           print(f"Downloaded preserved artifact {artifact_id} from run {run_id}")
           PY
