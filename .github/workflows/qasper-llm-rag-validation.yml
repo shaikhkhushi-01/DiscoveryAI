@@ -92,14 +92,22 @@ jobs:
           listing = json.loads(get(f"{api}/repos/{repo}/actions/runs/{run_id}/artifacts"))
           matches = [
               item for item in listing.get("artifacts", [])
-              if item.get("name", "").startswith("qasper-llm-rag-validation-")
+              if item.get("name", "") == f"qasper-llm-rag-validation-{run_id}"
               and not item.get("expired", False)
           ]
-          if len(matches) != 1:
+          if not matches:
               raise SystemExit(
-                  f"Expected exactly one unexpired QASPER artifact for run {run_id}; found {len(matches)}"
+                  f"No unexpired QASPER validation artifact found for run {run_id}"
               )
-          artifact_id = matches[0]["id"]
+          # A rerun can upload another artifact with the same name for the same
+          # workflow run. Prefer the newest upload rather than failing on duplicates.
+          matches.sort(key=lambda item: item.get("created_at", ""), reverse=True)
+          selected = matches[0]
+          artifact_id = selected["id"]
+          print(
+              f"Found {len(matches)} unexpired artifact(s); restoring newest "
+              f"artifact {artifact_id} created at {selected.get('created_at')}"
+          )
           archive = get(f"{api}/repos/{repo}/actions/artifacts/{artifact_id}/zip")
           pathlib.Path("qasper-resume.zip").write_bytes(archive)
           print(f"Downloaded preserved artifact {artifact_id} from run {run_id}")
