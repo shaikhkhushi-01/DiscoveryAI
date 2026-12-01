@@ -222,3 +222,12 @@ The Mendeley V2 dataset (DOI `10.17632/px9xd7tw8n.2`) describes 3,326 arXiv pape
 
 **No new empirical score is claimed in this audit.** The external dataset file is not present in the GitHub repository or the available run artifacts, and this session cannot truthfully report a completed execution without that input. Human annotation, adjudication, and configured live model/index services are also external prerequisites.
 
+
+
+## 2026-12-01: Mendeley V2 weak-label exploratory run
+
+The uploaded Mendeley Research Gap Discovery Dataset V2 CSV was validated (3,326 unique records; train/validation/test = 2,660/333/333; no duplicate paper IDs, empty required fields, or exact duplicate abstracts). Source CSV SHA-256: `931087b5c839cc509cae6c9f0fd7eb56ecc67532edcb9b73ebb3d92baf5d1cc0`.
+
+A TF-IDF unigram/bigram nearest-neighbour label-transfer experiment was run with train-only fitting and separate validation/test evaluation. Validation: token F1 0.1937, ROUGE-L F1 0.1602, mean nearest-neighbour cosine 0.1462 (n=333). Test: token F1 0.1981, ROUGE-L F1 0.1637, mean nearest-neighbour cosine 0.1483 (n=333). Seven test records (2.1%) had zero token overlap. Generator/category subgroup summaries and additional error analysis are in [WEAK_LABEL_EXPLORATORY_RESULTS.md](../../research/WEAK_LABEL_EXPLORATORY_RESULTS.md).
+
+**Interpretation boundary:** these are lexical label-transfer scores against LLM-generated, non-adjudicated labels. They are not expert accuracy, evidence-grounded retrieval quality, or DiscoveryAI research-gap discovery performance. The dataset has no expert adjudication or traceable full-text chunk evidence. This run does not unblock the five-system Phase 4 baselines, six ablations, or adjudicated DiscoveryGapBench evaluation; those remain pending. No human validation is claimed.
