@@ -144,7 +144,7 @@ export default function Home() {
             <h1>{active}</h1>
           </div>
           <div className="top-actions">
-            <span className={live ? "demo-pill live-pill" : "demo-pill"}>{live ? "LIVE DATA" : "DEMO DATA"}</span>
+            <span className={apiState === "connected" ? "demo-pill live-pill" : "demo-pill"}>{apiState === "connected" ? "LIVE DATA" : apiState === "partial" ? "PARTIAL DATA" : apiState === "offline" ? "API OFFLINE" : "CONNECTING"}</span>
             <button className="icon-btn" type="button" aria-label="Focus research search" onClick={() => searchInputRef.current?.focus()}>⌕</button>
             <div className="avatar" aria-label="Research workspace">D</div>
           </div>
@@ -157,11 +157,11 @@ export default function Home() {
               <h2>Find what the literature<br /><em>has not answered yet.</em></h2>
               <p>Evidence-grounded analysis across papers, methods, datasets, experiments and research gaps.</p>
               <div className="search-box"><span aria-hidden="true">⌕</span><input ref={searchInputRef} value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === "Enter" && runSearch()} placeholder="Ask a question about the indexed literature…" /><button onClick={runSearch} disabled={searching || !query.trim()}>{searching ? "Searching…" : "Explore"}</button></div>{searchStatus && <p className="muted" role="status" aria-live="polite" style={{ marginTop: 10 }}>{searchStatus}</p>}{searchAnswer && <div className="panel" style={{ marginTop: 12 }}><span className="label">EVIDENCE-GROUNDED ANSWER</span><AnswerWithCitations answer={searchAnswer} /></div>}{searchResults.length > 0 && <div className="search-results">{groupedSearchResults.map((group, groupIndex) => <section key={`${group.title}-${groupIndex}`} style={{ border: "1px solid rgba(148,163,184,.2)", borderRadius: 12, padding: 16, marginTop: 12 }}><div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}><strong>{group.title}</strong><span>{group.items.length} evidence passage{group.items.length === 1 ? "" : "s"}{group.year ? ` · ${group.year}` : ""}</span></div>{group.items.map(({ item, index }) => <div id={`evidence-${index + 1}`} key={item.id ?? `${item.paper_id ?? "result"}-${index}`} style={{ scrollMarginTop: 24, borderTop: "1px solid rgba(148,163,184,.14)", marginTop: 12, paddingTop: 12 }}><span style={{ fontSize: 12, opacity: .75 }}>Evidence {index + 1}{item.section ? ` · ${item.section}` : item.relationship ? ` · ${item.relationship}` : ""}</span>{item.text && <p style={{ marginTop: 6 }}>{item.text}</p>}</div>)}</section>)}</div>}
-            </div>
-            <div className="hero-orbit"><div className="orbit-ring ring-1" /><div className="orbit-ring ring-2" /><div className="orbit-core">KG<br /><small>REASONING</small></div><span className="node n1">Papers</span><span className="node n2">Methods</span><span className="node n3">Gaps</span><span className="node n4">Evidence</span></div>
               <div className="prompt-suggestions" style={{ display: "flex", flexWrap: "wrap", gap: 7, marginTop: 12 }}>
                 {["What evidence supports masked language modelling in BERT?", "Compare retrieval methods for scientific literature.", "Which limitations are reported across these papers?"].map((prompt) => <button type="button" className="prompt-chip" key={prompt} onClick={() => setQuery(prompt)}>{prompt}</button>)}
               </div>
+            </div>
+            <div className="hero-orbit"><div className="orbit-ring ring-1" /><div className="orbit-ring ring-2" /><div className="orbit-core">KG<br /><small>REASONING</small></div><span className="node n1">Papers</span><span className="node n2">Methods</span><span className="node n3">Gaps</span><span className="node n4">Evidence</span></div>
           </section>
 
           <div className="notice"><span>i</span><div><strong>{apiState === "connected" ? "Research services responding" : apiState === "partial" ? "Partial service availability" : apiState === "offline" ? "Live services unavailable" : "Connecting to research services"}</strong><br />{apiState === "connected" ? "Metrics are retrieved from the connected knowledge graph and research-gap service. Counts describe this indexed corpus only." : apiError || "Live records will appear when the API responds. No illustrative metrics are substituted."}</div></div>
