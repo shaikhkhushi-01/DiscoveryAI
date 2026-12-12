@@ -49,6 +49,9 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [authRequired, setAuthRequired] = useState(false);
+  const [serviceState, setServiceState] = useState<"connecting" | "ready" | "error">("connecting");
+  const [reviewBusy, setReviewBusy] = useState(false);
 
   useEffect(() => {
     const saved = window.sessionStorage.getItem("discoveryai_access_token") || "";
@@ -78,7 +81,9 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
     try {
       const result = await request(config.endpoint);
       setData(result);
+      setServiceState("ready");
     } catch (e) {
+      setServiceState("error");
       setError(e instanceof Error ? e.message : "Could not load this section.");
     } finally { setBusy(false); }
   }
@@ -137,6 +142,30 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
 
   const needsAction = config.method === "POST";
 
+  async function runGapReview(candidate: any, mode: "critic" | "report") {
+    if (!token) {
+      setAuthRequired(true);
+      setError("Sign in to run the evidence review and generate a research opportunity report.");
+      return;
+    }
+    const title = String(candidate.title || candidate.topic || candidate.name || "Research opportunity");
+    const description = String(candidate.description || candidate.rationale || candidate.summary || "");
+    setReviewBusy(true); setError(""); setNotice(""); setData(null);
+    try {
+      const result = await request("/api/v1/gaps/" + mode, {
+        method: "POST",
+        body: JSON.stringify({ title, description, limit: 8 }),
+      });
+      setData(result);
+      setNotice(mode === "critic"
+        ? "Evidence review completed. Read the verdict, rationale and source excerpts before drawing conclusions."
+        : "Opportunity report generated. Proposed directions and experiments are not experimental findings.");
+    } catch (e) {
+      setServiceState("error");
+      setError(e instanceof Error ? e.message : "Evidence review could not be completed.");
+    } finally { setReviewBusy(false); }
+  }
+
   return (
     <main className="app-shell">
       <aside className="sidebar">
@@ -153,13 +182,13 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
         <div className="sidebar-bottom"><div className="status"><span className="live-dot" /> Connected workspace</div><div className="version">DiscoveryAI · Research tools</div></div>
       </aside>
       <section className="workspace">
-        <header className="topbar"><div><p className="eyebrow">SCIENTIFIC DISCOVERY WORKSPACE</p><h1>{config.title}</h1></div><div className="top-actions"><span className="demo-pill">{error ? "API ERROR" : config.protected && !token ? "SIGN IN REQUIRED" : data !== null ? "LIVE DATA" : "CONNECTING"}</span><a className="icon-btn" href="/">⌂</a></div></header>
+        <header className="topbar"><div><p className="eyebrow">SCIENTIFIC DISCOVERY WORKSPACE</p><h1>{config.title}</h1></div><div className="top-actions"><span className="demo-pill">{error || serviceState === "error" ? "NEEDS ATTENTION" : config.protected && !token ? "SIGN IN REQUIRED" : serviceState === "ready" ? "LIVE DATA" : "CONNECTING"}</span><a className="icon-btn" href="/">⌂</a></div></header>
         <div className="content">
           <section className="panel">
             <span className="label">{config.eyebrow}</span>
             <h2 style={{ font: "600 25px 'Space Grotesk'", margin: "8px 0" }}>{config.title}</h2>
             <p style={{ color: "#8490a2", fontSize: 12, lineHeight: 1.7, maxWidth: 850 }}>{config.description}</p>
-            {config.protected && !token ? (
+            {(config.protected || authRequired) && !token ? (
               <form onSubmit={authMode === "login" ? signIn : register} style={{ display: "grid", gap: 12, maxWidth: 430, marginTop: 22 }}>
                 <div className="notice"><span>i</span><div><strong>{authMode === "login" ? "Sign in required" : "Create a researcher account"}</strong><br />{authMode === "login" ? "Use an account in the current database. Older Neon accounts were not automatically migrated." : "Create an account in the current DiscoveryAI database to use protected research tools."}</div></div>
                 {authMode === "register" && <label style={labelStyle}>Full name (optional)<input type="text" maxLength={150} autoComplete="name" value={fullName} onChange={e=>setFullName(e.target.value)} style={inputStyle}/></label>}
@@ -184,7 +213,7 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
           </section>
           {data !== null && <section className="panel" style={{ marginTop:16 }}>
             <div className="panel-head"><div><span className="label">LIVE RESPONSE</span><h3>{needsAction ? "Generated output" : "Retrieved records"}</h3></div><span className="muted">{Array.isArray(data) ? data.length + " items" : "API result"}</span></div>
-            <ResultView value={data}/>
+            <ResultView value={data} onGapAction={section === "research-gaps" ? runGapReview : undefined} busy={reviewBusy}/>
           </section>}
         </div>
       </section>
@@ -192,16 +221,46 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
   );
 }
 
-function ResultView({ value }: { value: any }) {
+function ResultView({ value, onGapAction, busy = false }: { value: any; onGapAction?: (candidate: any, mode: "critic" | "report") => void; busy?: boolean }) {
   if (Array.isArray(value)) {
-    if (!value.length) return <p className="muted">No records returned by the API yet.</p>;
-    return <div>{value.map((item, index) => <article key={index} style={{ padding:"14px 0", borderTop:"1px solid #1a2634" }}><strong style={{fontSize:13, color:"#dce5ef"}}>{item.title || item.name || item.topic || item.label || "Record " + (index+1)}</strong><pre style={preStyle}>{JSON.stringify(item, null, 2)}</pre></article>)}</div>;
+    if (!value.length) return <div className="result-empty"><strong>No records in this view</strong><span>The connected corpus has not returned matching records yet.</span></div>;
+    return <div className="result-list">{value.map((item, index) => {
+      if (!item || typeof item !== "object") return <div className="result-row" key={index}>{String(item)}</div>;
+      const title = item.title || item.topic || item.name || item.label || item.statement || item.hypothesis || "Research record";
+      const summary = item.rationale || item.description || item.summary || item.synthesis || item.executive_summary || "";
+      const evidence = item.evidence || item.sources || item.evidence_ids || [];
+      const status = item.status || item.verdict || item.evidence_status || item.confidence;
+      return <article className="result-card" key={item.id ?? item.paper_id ?? index}>
+        <div className="result-card-head"><div><span className="result-index">RECORD {String(index + 1).padStart(2, "0")}</span><h4>{String(title)}</h4></div>{status && <span className="result-status">{String(status).replace(/_/g, " ")}</span>}</div>
+        {summary && <p className="result-summary">{String(summary)}</p>}
+        <div className="result-meta">
+          {item.gap_type && <span>{String(item.gap_type).replace(/_/g, " ")}</span>}
+          {item.evidence_count !== undefined && <span>{item.evidence_count} evidence links</span>}
+          {item.distinct_paper_count !== undefined && <span>{item.distinct_paper_count} distinct papers</span>}
+          {item.year && <span>{item.year}</span>}
+        </div>
+        {Array.isArray(evidence) && evidence.length > 0 && <details className="result-evidence"><summary>Inspect supporting evidence ({evidence.length})</summary><div>{evidence.map((entry: any, i: number) => <p key={i}>{typeof entry === "string" ? entry : entry.excerpt || entry.text || entry.title || JSON.stringify(entry)}</p>)}</div></details>}
+        {onGapAction && <div className="result-actions"><button type="button" className="secondary-action" disabled={busy} onClick={() => onGapAction(item, "critic")}>Review evidence</button><button type="button" className="primary-action" disabled={busy} onClick={() => onGapAction(item, "report")}>Build opportunity report</button></div>}
+        <details className="result-technical"><summary>Technical record</summary><pre>{JSON.stringify(item, null, 2)}</pre></details>
+      </article>;
+    })}</div>;
   }
   if (value && typeof value === "object") {
-    const entries = Object.entries(value);
-    return <div>{entries.map(([key, item]) => <div key={key} style={{ padding:"12px 0", borderTop:"1px solid #1a2634" }}><strong style={{fontSize:11, color:"#5ee7c4", textTransform:"capitalize"}}>{key.replace(/_/g," ")}</strong>{Array.isArray(item) ? <ResultView value={item}/> : item && typeof item === "object" ? <pre style={preStyle}>{JSON.stringify(item, null, 2)}</pre> : <p style={{fontSize:12, color:"#b1bdcc", whiteSpace:"pre-wrap"}}>{String(item ?? "—")}</p>}</div>)}</div>;
+    const entries = Object.entries(value).filter(([key]) => !["items", "sources", "plans", "themes", "research_gaps", "hypotheses", "disagreements", "evidence_synthesis", "research_directions", "proposed_experiments"].includes(key));
+    const collections = ["items", "sources", "plans", "themes", "research_gaps", "hypotheses", "disagreements", "evidence_synthesis", "research_directions", "proposed_experiments"].filter(key => Array.isArray(value[key]) && value[key].length);
+    return <div className="structured-result">
+      {value.executive_summary && <p className="result-lead">{String(value.executive_summary)}</p>}
+      {value.answer && <p className="result-lead">{String(value.answer)}</p>}
+      {value.rationale && <p className="result-lead">{String(value.rationale)}</p>}
+      {entries.map(([key, item]) => <div className="result-field" key={key}><span>{key.replace(/_/g, " ")}</span>{item && typeof item === "object" ? <pre>{JSON.stringify(item, null, 2)}</pre> : <p>{String(item ?? "—")}</p>}</div>)}
+      {collections.map(key => <section className="result-collection" key={key}><div className="result-collection-head"><h4>{key.replace(/_/g, " ")}</h4><span>{value[key].length} records</span></div><ResultView value={value[key]} onGapAction={onGapAction} busy={busy}/></section>)}
+      {value.limitations && Array.isArray(value.limitations) && <div className="result-caveat"><strong>Limitations</strong><ul>{value.limitations.map((item: any, i: number) => <li key={i}>{String(item)}</li>)}</ul></div>}
+      {value.warning && <p className="result-caveat">{String(value.warning)}</p>}
+      {value.proposal_disclaimer && <p className="result-caveat">{String(value.proposal_disclaimer)}</p>}
+      <details className="result-technical"><summary>Full API response</summary><pre>{JSON.stringify(value, null, 2)}</pre></details>
+    </div>;
   }
-  return <pre style={preStyle}>{String(value ?? "No data returned.")}</pre>;
+  return <pre className="result-raw">{String(value ?? "No data returned.")}</pre>;
 }
 
 const labelStyle: React.CSSProperties = { color:"#aeb9c8", fontSize:12, display:"grid", gap:6 };

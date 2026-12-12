@@ -30,17 +30,29 @@ The system is deliberately corpus-bounded. It can identify opportunities not rep
 ## Try the live demo
 
 1. Open the [DiscoveryAI dashboard](https://discovery-ai-swart.vercel.app/).
-2. Go to **Explore**.
+2. Use the main **Explore** search on the overview page.
 3. Ask:
 
    `What is the masked language modeling objective used in BERT, and how does it help the model learn bidirectional representations?`
 
-4. Inspect the generated answer and its numbered citations.
+4. Inspect the generated answer, source passages, and numbered evidence citations.
 5. Select an evidence citation to jump to the corresponding retrieved passage.
 
 **Verified demo journey (28 November 2026):** the deployed Explore flow returned an answer grounded in eight retrieved evidence passages from the BERT paper. Citation links navigated to the corresponding passages in the page. This is a functional smoke test of one question over the current indexed corpus—not a benchmark score, broad-coverage claim, or validation of research-gap novelty.
 
 The public corpus is intentionally small and may change as papers are added or re-indexed.
+
+## Research workflow in the application
+
+The interface is organized around a practical researcher journey:
+
+1. **Curate papers** — create a researcher account, upload PDFs, and monitor extraction and indexing status.
+2. **Explore literature** — ask a question against the public indexed corpus and inspect the retrieved passages behind the answer.
+3. **Review candidate opportunities** — inspect corpus-bounded research-gap records, then sign in to run the Research Critic or build an evidence-cited opportunity report.
+4. **Develop hypotheses** — submit a research question to generate candidate hypotheses from the indexed evidence.
+5. **Plan experiments** — inspect proposed datasets, baselines, metrics, protocols, and ablations. Plans are proposals; the application does not claim that experiments have been executed.
+
+The dashboard labels live API availability separately from corpus counts. Empty data, partial service availability, and API errors are shown as such; illustrative counts and synthetic trend series are not substituted for missing records. Structured API output is presented as readable research records, with the full technical response available in an expandable view.
 
 ## Core capabilities
 
