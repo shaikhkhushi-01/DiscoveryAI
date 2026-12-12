@@ -188,7 +188,7 @@ The latest main-branch CI run 46595678968 completed successfully on the same com
 | Research report | Draft and protocol documentation exist | Add measured results only after experiments; report negative results and uncertainty. |
 | GitHub CI | Latest main CI run 46595678968 passed | Continue monitoring future commits. |
 | Live backend/frontend | URLs and demo journey documented; this check did not independently verify current live responses | Recheck API health, dependency health, frontend load, and end-to-end demo. |
-| MBZUAI portfolio | Project, architecture, evaluation status, presentation outline, and demo script exist | Finalize evidence-backed slides, live demo fallback, reproducibility appendix, and technical-defence answers. |
+| Presentation package | Project, architecture, evaluation status, presentation outline, and demo script exist | Finalize evidence-backed slides, live demo fallback, reproducibility appendix, and technical-defence answers. |
 
 **Current defensible claim:** DiscoveryAI has a deployed research prototype, passing main-branch CI on the latest verified revision, a manually verified single-question evidence-citation demo (28 Nov 2026), and a completed QASPER v0.3.0 BM25 extractive validation comparison. DiscoveryGapBench expert validation, five-system experiments, six ablations, and full Gemini LLM-RAG validation are not complete.
 
