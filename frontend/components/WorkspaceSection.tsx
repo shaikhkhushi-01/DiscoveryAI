@@ -50,6 +50,7 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [authRequired, setAuthRequired] = useState(false);
+  const [serviceState, setServiceState] = useState<"connecting" | "ready" | "error">("connecting");
   const [reviewBusy, setReviewBusy] = useState(false);
 
   useEffect(() => {
@@ -80,7 +81,9 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
     try {
       const result = await request(config.endpoint);
       setData(result);
+      setServiceState("ready");
     } catch (e) {
+      setServiceState("error");
       setError(e instanceof Error ? e.message : "Could not load this section.");
     } finally { setBusy(false); }
   }
@@ -158,6 +161,7 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
         ? "Evidence review completed. Read the verdict, rationale and source excerpts before drawing conclusions."
         : "Opportunity report generated. Proposed directions and experiments are not experimental findings.");
     } catch (e) {
+      setServiceState("error");
       setError(e instanceof Error ? e.message : "Evidence review could not be completed.");
     } finally { setReviewBusy(false); }
   }
@@ -178,7 +182,7 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
         <div className="sidebar-bottom"><div className="status"><span className="live-dot" /> Connected workspace</div><div className="version">DiscoveryAI · Research tools</div></div>
       </aside>
       <section className="workspace">
-        <header className="topbar"><div><p className="eyebrow">SCIENTIFIC DISCOVERY WORKSPACE</p><h1>{config.title}</h1></div><div className="top-actions"><span className="demo-pill">{error ? "API ERROR" : config.protected && !token ? "SIGN IN REQUIRED" : data !== null ? "LIVE DATA" : "CONNECTING"}</span><a className="icon-btn" href="/">⌂</a></div></header>
+        <header className="topbar"><div><p className="eyebrow">SCIENTIFIC DISCOVERY WORKSPACE</p><h1>{config.title}</h1></div><div className="top-actions"><span className="demo-pill">{error || serviceState === "error" ? "NEEDS ATTENTION" : config.protected && !token ? "SIGN IN REQUIRED" : serviceState === "ready" ? "LIVE DATA" : "CONNECTING"}</span><a className="icon-btn" href="/">⌂</a></div></header>
         <div className="content">
           <section className="panel">
             <span className="label">{config.eyebrow}</span>
