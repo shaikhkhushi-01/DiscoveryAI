@@ -62,8 +62,9 @@ Show the dashboard. Explain that summary counts come from API endpoints. Explain
 ## 6. Research-gap detection and Research Critic — 90 seconds
 
 - Open candidate research gaps.
-- Select a candidate and run the critic.
-- Show supporting and contradictory evidence, the verdict, and its scope.
+- Select a candidate and run **Review evidence**.
+- Generate a **Build opportunity report** and inspect its evidence synthesis, research directions, proposed experiments, confidence, and limitations.
+- Show supporting and contradictory evidence, the verdict, and its scope. The structured result view keeps the source excerpts and limitations visible; use the technical record only when a reviewer asks for raw fields.
 - Emphasize that "supported candidate" means supported within the indexed corpus, not globally novel.
 - If no candidates are returned, explain that the current corpus does not support a candidate result.
 
