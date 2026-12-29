@@ -31,6 +31,54 @@ def overview() -> dict[str, Any]:
     }
 
 
+@router.get("/graph")
+def public_graph(limit: int = Query(100, ge=10, le=150)) -> dict[str, Any]:
+    """Return a bounded, evidence-backed slice of the indexed knowledge graph."""
+    rows = run(
+        """
+        MATCH (source)-[rel]->(target)
+        RETURN
+            elementId(source) AS source_id,
+            labels(source) AS source_labels,
+            coalesce(source.title, source.name, toString(source.id), elementId(source)) AS source_name,
+            elementId(target) AS target_id,
+            labels(target) AS target_labels,
+            coalesce(target.title, target.name, toString(target.id), elementId(target)) AS target_name,
+            type(rel) AS relationship
+        ORDER BY relationship
+        LIMIT $limit
+        """,
+        limit=limit,
+    )
+    nodes: dict[str, dict[str, str]] = {}
+    edges: list[dict[str, str]] = []
+    for row in rows:
+        source_id = str(row["source_id"])
+        target_id = str(row["target_id"])
+        nodes[source_id] = {
+            "id": source_id,
+            "label": str((row.get("source_labels") or ["Entity"])[0]),
+            "name": str(row.get("source_name") or "Unnamed entity"),
+        }
+        nodes[target_id] = {
+            "id": target_id,
+            "label": str((row.get("target_labels") or ["Entity"])[0]),
+            "name": str(row.get("target_name") or "Unnamed entity"),
+        }
+        edges.append({
+            "source": source_id,
+            "target": target_id,
+            "relationship": str(row.get("relationship") or "RELATED_TO"),
+        })
+    return {
+        "source": "neo4j",
+        "scope": "indexed_corpus",
+        "nodes": list(nodes.values()),
+        "edges": edges,
+        "truncated": len(rows) == limit,
+    }
+
+
 @router.get("/gaps")
 def public_gaps(limit: int = Query(20, ge=1, le=50)):
     return detect_gaps(limit=limit)
