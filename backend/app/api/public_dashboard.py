@@ -37,6 +37,10 @@ def public_graph(limit: int = Query(100, ge=10, le=150)) -> dict[str, Any]:
     rows = run(
         """
         MATCH (source)-[rel]->(target)
+        WHERE
+            (source:Paper OR EXISTS { MATCH (:Paper)-[]-(source) })
+            AND
+            (target:Paper OR EXISTS { MATCH (:Paper)-[]-(target) })
         RETURN
             elementId(source) AS source_id,
             labels(source) AS source_labels,
