@@ -138,13 +138,14 @@ def search_vectors(vector: list[float], limit: int = 10, filters: dict[str, Any]
             payload_key = {"topic": "topics", "dataset": "datasets"}.get(key, key)
             conditions.append(FieldCondition(key=payload_key, match=match))
     query_filter = Filter(must=conditions) if conditions else None
-    hits = _with_qdrant_retry(
+    response = _with_qdrant_retry(
         "vector search",
-        lambda: get_qdrant().search(
+        lambda: get_qdrant().query_points(
             collection_name=settings.qdrant_collection,
-            query_vector=vector,
+            query=vector,
             limit=max(1, min(limit, 50)),
             query_filter=query_filter,
+            with_payload=True,
         ),
     )
-    return [{"score": hit.score, **(hit.payload or {})} for hit in hits]
+    return [{"score": hit.score, **(hit.payload or {})} for hit in response.points]
