@@ -49,7 +49,15 @@ def check_qdrant_connection() -> dict[str, Any]:
     return {"status": "connected", "collection_count": len(names), "collections": names}
 
 
+@lru_cache(maxsize=8)
 def ensure_collection(dimension: int) -> None:
+    """Ensure collection and payload indexes once per worker/dimension.
+
+    Collection schema is stable for a running API worker. Caching the successful
+    check avoids issuing one collection-list request plus three index writes on
+    every vector search. Exceptions are not cached, so a transient failure can
+    be retried by the next request.
+    """
     from qdrant_client.models import Distance, PayloadSchemaType, VectorParams
 
     client = get_qdrant()
