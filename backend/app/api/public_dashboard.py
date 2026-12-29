@@ -79,6 +79,21 @@ def public_graph(limit: int = Query(100, ge=10, le=150)) -> dict[str, Any]:
     }
 
 
+@router.get("/papers")
+def public_papers(limit: int = Query(8, ge=1, le=20)) -> dict[str, Any]:
+    """Expose minimal metadata for recently indexed public corpus papers."""
+    rows = run(
+        """
+        MATCH (p:Paper)
+        RETURN p.id AS id, p.title AS title, p.year AS year, p.doi AS doi
+        ORDER BY p.year DESC, p.title ASC
+        LIMIT $limit
+        """,
+        limit=limit,
+    )
+    return {"source": "neo4j", "scope": "indexed_corpus", "items": rows, "count": len(rows)}
+
+
 @router.get("/gaps")
 def public_gaps(limit: int = Query(20, ge=1, le=50)):
     return detect_gaps(limit=limit)
