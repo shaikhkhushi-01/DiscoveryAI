@@ -14,7 +14,7 @@ const configs: Record<SectionKey, Config> = {
   "knowledge-graph": {
     title: "Knowledge Graph", eyebrow: "CONNECTED SCIENTIFIC KNOWLEDGE",
     description: "Explore the nodes and relationships stored in the DiscoveryAI knowledge graph.",
-    endpoint: "/api/v1/knowledge-graph/overview", protected: true,
+    endpoint: "/api/v1/public/graph?limit=100",
   },
   trends: {
     title: "Trends", eyebrow: "RESEARCH LANDSCAPE",
@@ -213,12 +213,57 @@ export default function WorkspaceSection({ section }: { section: SectionKey }) {
           </section>
           {data !== null && <section className="panel" style={{ marginTop:16 }}>
             <div className="panel-head"><div><span className="label">LIVE RESPONSE</span><h3>{needsAction ? "Generated output" : "Retrieved records"}</h3></div><span className="muted">{Array.isArray(data) ? data.length + " items" : "API result"}</span></div>
-            <ResultView value={data} onGapAction={section === "research-gaps" ? runGapReview : undefined} busy={reviewBusy}/>
+            {section === "knowledge-graph" ? <KnowledgeGraphView value={data}/> : <ResultView value={data} onGapAction={section === "research-gaps" ? runGapReview : undefined} busy={reviewBusy}/>}
           </section>}
         </div>
       </section>
     </main>
   );
+}
+
+function KnowledgeGraphView({ value }: { value: any }) {
+  const nodes = Array.isArray(value?.nodes) ? value.nodes.slice(0, 45) : [];
+  const visible = new Set(nodes.map((node: any) => String(node.id)));
+  const edges = (Array.isArray(value?.edges) ? value.edges : []).filter(
+    (edge: any) => visible.has(String(edge.source)) && visible.has(String(edge.target))
+  );
+  const width = 900;
+  const height = 420;
+  const positions = new Map<string, { x: number; y: number }>();
+  nodes.forEach((node: any, index: number) => {
+    const angle = (2 * Math.PI * index) / Math.max(nodes.length, 1) - Math.PI / 2;
+    const radius = 145 + (index % 3) * 35;
+    positions.set(String(node.id), {
+      x: width / 2 + Math.cos(angle) * radius,
+      y: height / 2 + Math.sin(angle) * radius * 0.78,
+    });
+  });
+  if (!nodes.length) return <div className="result-empty"><strong>No graph relationships returned</strong><span>The API is reachable, but this query did not return connected nodes. Check that the indexed Neo4j database contains relationships.</span></div>;
+  return <div>
+    <div style={{display:"flex",gap:16,flexWrap:"wrap",marginBottom:12,color:"#8490a2",fontSize:11}}>
+      <span>{nodes.length} displayed nodes</span><span>{edges.length} relationships</span>
+      {value.truncated && <span>Showing a bounded sample of the graph</span>}
+    </div>
+    <div style={{width:"100%",overflowX:"auto",border:"1px solid #1a2634",borderRadius:10,background:"#080f18"}}>
+      <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Interactive knowledge graph preview showing indexed entities and their relationships" style={{display:"block",width:"100%",minWidth:620,height:"auto",backgroundImage:"radial-gradient(#243344 1px, transparent 1px)",backgroundSize:"22px 22px"}}>
+        {edges.map((edge: any,index: number)=>{
+          const a=positions.get(String(edge.source)); const b=positions.get(String(edge.target));
+          if(!a||!b)return null;
+          return <g key={index}><line x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#40566a" strokeOpacity=".55" strokeWidth="1.2"><title>{edge.relationship}</title></line></g>;
+        })}
+        {nodes.map((node: any,index: number)=>{
+          const p=positions.get(String(node.id))!;
+          const label=String(node.label||"Entity");
+          const fill=label==="Paper"?"#5e8da0":label==="Method"?"#a28ad4":label==="ResearchGap"?"#5ee7c4":"#7d91ad";
+          return <g key={String(node.id)} transform={`translate(${p.x},${p.y})`}><circle r="6" fill={fill} stroke="#d9e5f0" strokeOpacity=".45"/><text x="10" y="3" fill="#c4cedb" fontSize="10">{String(node.name||label).slice(0,25)}</text><title>{label}: {node.name}</title></g>;
+        })}
+      </svg>
+    </div>
+    <p className="muted" style={{marginTop:10}}>Node colours distinguish entity types. This is a bounded view of stored graph relationships, not an inference or a complete rendering of the corpus.</p>
+    <div style={{display:"flex",flexWrap:"wrap",gap:8,marginTop:12}}>
+      {Array.from(new Set(nodes.map((node:any)=>String(node.label||"Entity")))).map((label:any)=><span key={label} style={{fontSize:10,border:"1px solid #293747",borderRadius:20,padding:"5px 9px",color:"#9eacbd"}}>{label} · {nodes.filter((node:any)=>String(node.label||"Entity")===label).length}</span>)}
+    </div>
+  </div>;
 }
 
 function ResultView({ value, onGapAction, busy = false }: { value: any; onGapAction?: (candidate: any, mode: "critic" | "report") => void; busy?: boolean }) {
