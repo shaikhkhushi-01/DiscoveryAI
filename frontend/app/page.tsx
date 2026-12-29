@@ -10,6 +10,9 @@ export default function Home() {
   const [gapsLoaded, setGapsLoaded] = useState(false);
   const [summary, setSummary] = useState({ papers: 0, concepts: 0, gaps: 0, evidence: 0 });
   const [liveGaps, setLiveGaps] = useState<any[]>([]);
+  const [graphData, setGraphData] = useState<any>(null);
+  const [recentPapers, setRecentPapers] = useState<any[]>([]);
+  const [trendItems, setTrendItems] = useState<any[]>([]);
   const [query, setQuery] = useState("");
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [searchResults, setSearchResults] = useState<any[]>([]);
@@ -61,9 +64,9 @@ export default function Home() {
         if (!cancelled) { setApiError("Research-gap data could not be loaded from the live API."); setApiState((current) => current === "connected" ? "partial" : "offline"); }
       });
 
-    // Trends are not currently rendered from this endpoint, so its failure
-    // should not affect dashboard metrics.
-    apiGet("/api/v1/public/trends?limit=20").catch(() => undefined);
+    apiGet("/api/v1/public/graph?limit=100").then((data) => { if (!cancelled) setGraphData(data); }).catch(() => undefined);
+    apiGet("/api/v1/public/papers?limit=8").then((data) => { if (!cancelled) setRecentPapers(Array.isArray(data.items) ? data.items : []); }).catch(() => undefined);
+    apiGet("/api/v1/public/trends?limit=20").then((data) => { if (!cancelled) setTrendItems(Array.isArray(data.items) ? data.items : []); }).catch(() => undefined);
 
     return () => { cancelled = true; };
   }, []);
@@ -187,20 +190,19 @@ export default function Home() {
 
             <div className="panel">
               <div className="panel-head"><div><span className="label">RESEARCH LANDSCAPE</span><h3>Topic activity</h3></div><span className="muted">2019 — 2025</span></div>
-              <div className="chart" style={{ minHeight: 180, display: "grid", placeItems: "center" }}><p className="muted">No verified trend series is connected yet. No synthetic values are shown.</p></div>
-              <div className="trend-note">Live trend visualization is pending.</div>
+              <div className="chart" style={{ minHeight: 180, display: "block", overflowY: "auto" }}>{trendItems.length ? trendItems.slice(0,6).map((item:any)=><div key={item.topic} style={{display:"grid",gridTemplateColumns:"minmax(80px,1fr) 2fr auto",gap:8,alignItems:"center",padding:"8px 0",borderBottom:"1px solid #18212d"}}><span style={{fontSize:10,color:"#aeb9c8",overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap"}}>{item.topic}</span><span style={{height:6,background:"#182a32",borderRadius:8,overflow:"hidden"}}><i style={{display:"block",height:"100%",width:`${Math.max(3,Math.min(100,100*Number(item.total_papers||0)/Math.max(1,...trendItems.map((x:any)=>Number(x.total_papers||0)))))}%`,background:"#5ee7c4"}}/></span><small style={{fontSize:9,color:"#7d8ba0"}}>{item.total_papers} papers</small></div>):<p className="muted" style={{textAlign:"center",padding:30}}>No year-linked topic trend records are available in the indexed corpus.</p>}</div><div className="trend-note">Counts reflect indexed papers with publication-year metadata, not field-wide publication statistics.</div>
             </div>
           </section>
 
           <section className="panel">
             <div className="panel-head"><div><span className="label">EVIDENCE EXPLORER</span><h3>Scientific knowledge landscape</h3></div><div className="legend"><span><i className="legend-dot paper" /> Papers</span><span><i className="legend-dot method" /> Methods</span><span><i className="legend-dot gap" /> Gaps</span></div></div>
-            <div className="graph" style={{ minHeight: 220, display: "grid", placeItems: "center" }}><p className="muted" style={{ textAlign: "center", maxWidth: 360 }}>No live graph records are available yet. Upload and successfully index papers to populate the knowledge graph.</p></div>
+            <DashboardGraph data={graphData} />
           </section>
 
           <section className="grid-2">
             <div className="panel">
               <div className="panel-head"><div><span className="label">PAPER INTELLIGENCE</span><h3>Recently analyzed</h3></div></div>
-              <div className="paper-list"><p className="muted">Recent-paper feed is not connected to a public live endpoint yet. <a href="/papers">Open your private document library →</a></p></div>
+              <div className="paper-list">{recentPapers.length ? recentPapers.map((paper:any)=><div className="paper" key={paper.id}><div className="paper-file">PDF</div><div><strong>{paper.title || "Untitled indexed paper"}</strong><span>{paper.year || "Year not recorded"}{paper.doi ? ` · DOI: ${paper.doi}` : ""}</span></div></div>) : <p className="muted">No public paper metadata was returned. <a href="/papers">Open your document library →</a></p>}</div>
             </div>
             <div className="panel opportunity"><span className="label">NEXT DISCOVERY</span><h3>Turn a gap into a hypothesis.</h3><p>Validated gaps can flow into experiment planning, hypothesis generation and evidence-backed research reports.</p><a className="primary" href="/hypotheses">Open Discovery Flow →</a><div className="flow"><span>Gap</span><i>→</i><span>Hypothesis</span><i>→</i><span>Experiment</span></div></div>
           </section>
@@ -208,6 +210,20 @@ export default function Home() {
       </section>
     </main>
   );
+}
+
+function DashboardGraph({ data }: { data: any }) {
+  const nodes = Array.isArray(data?.nodes) ? data.nodes.slice(0, 36) : [];
+  const ids = new Set(nodes.map((node: any) => String(node.id)));
+  const edges = (Array.isArray(data?.edges) ? data.edges : []).filter((edge: any) => ids.has(String(edge.source)) && ids.has(String(edge.target)));
+  const width=900,height=315;
+  const points=new Map<string,{x:number;y:number}>();
+  nodes.forEach((node:any,index:number)=>{const angle=2*Math.PI*index/Math.max(nodes.length,1)-Math.PI/2;const radius=105+(index%4)*22;points.set(String(node.id),{x:width/2+Math.cos(angle)*radius,y:height/2+Math.sin(angle)*radius*.8});});
+  if(!nodes.length)return <div className="graph" style={{display:"grid",placeItems:"center"}}><p className="muted" style={{textAlign:"center",maxWidth:380}}>No connected graph records were returned. The graph endpoint may be reachable while the stored corpus has no relationships.</p></div>;
+  return <div className="graph" style={{height:"auto",minHeight:315}}><svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label="Knowledge graph of indexed papers and connected research entities" style={{display:"block",width:"100%",height:"auto",minHeight:260}}>
+    {edges.map((edge:any,index:number)=>{const a=points.get(String(edge.source)),b=points.get(String(edge.target));return a&&b?<line key={index} x1={a.x} y1={a.y} x2={b.x} y2={b.y} stroke="#40566a" strokeOpacity=".55" strokeWidth="1.2"><title>{edge.relationship}</title></line>:null;})}
+    {nodes.map((node:any)=>{const p=points.get(String(node.id))!;const label=String(node.label||"Entity");const fill=label==="Paper"?"#5e8da0":label==="Method"?"#a28ad4":label==="ResearchGap"?"#5ee7c4":"#8297b4";return <g key={String(node.id)} transform={`translate(${p.x},${p.y})`}><circle r="5" fill={fill}/><text x="9" y="3" fill="#c4cedb" fontSize="10">{String(node.name||label).slice(0,24)}</text><title>{label}: {node.name}</title></g>;})}
+  </svg><div style={{padding:"0 12px 10px",fontSize:9,color:"#718096"}}>{nodes.length} displayed nodes · {edges.length} relationships · bounded live sample{data?.truncated?" (more records available)":""}</div></div>;
 }
 
 function AnswerWithCitations({ answer }: { answer: string }) {
